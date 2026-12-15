@@ -1,0 +1,45 @@
+# ---- 临时文件 ----
+*~
+*elc
+\#*\#
+.#*
+
+# ---- 运行时缓存 ----
+elpa/
+eln-cache/
+auto-save-list/
+org-persist/
+tree-sitter/
+transient/
+url/
+eshell/
+dirvish/
+chatgpt/
+games/
+egaf-ncm/
+egfx-arcade/
+egfx-browser/
+egfx-doom/
+
+# ---- 个人数据（频繁变动）----
+bookmarks
+recentf
+smex-items
+amx-items
+ido.last
+places.eld
+tramp
+.emacs.desktop
+eww-bookmarks
+Reminders.org
+projects
+ede-projects.el
+rime/
+pyim/
+
+# ---- 安全相关 ----
+network-security.data
+.chatgpt-shell.el
+
+# ---- 系统 ----
+.DS_Store

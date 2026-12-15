@@ -1,0 +1,459 @@
+;; -*- lexical-binding: t; -*-
+
+
+(require 'package)
+(add-to-list 'package-archives '("melpa" . "http://mirrors.ustc.edu.cn/elpa/melpa/"))
+(add-to-list 'load-path (expand-file-name "extensions" user-emacs-directory))
+(add-to-list 'load-path (expand-file-name "extensions/eee.el/" user-emacs-directory))
+
+(load (expand-file-name "extensions/fei-note3.el" user-emacs-directory))
+(load (expand-file-name "extensions/random-note.el" user-emacs-directory))
+(load "/Users/zhaiyongfei/Sandbox/repos/emacs-winmgr/winmgr.el")
+
+
+;;;;;;;;;;;;;;;; 界面 UI ;;;;;;;;;;;;;;;;
+;; (frame-height)
+;; (frame-width)
+;; (set-frame-size nil 115 63)
+;; (frame-position)
+;; (set-frame-position nil 930 379)
+(select-frame-set-input-focus (selected-frame))
+(setq display-time-format " %H:%M %Y-%m-%d")
+(setq display-time-default-load-average nil) ;不显示time后面的不明数字
+(display-time-mode)
+(blink-cursor-mode -1)
+
+(setq auto-revert-interval 0.5)		; 自动加载的时间
+(global-auto-revert-mode)		; 自动加载磁盘中的文件变化。
+(setq auto-save-visited-interval 0.5)	; 这个配置需要在 `auto-save-visited-mode' 开启前配置
+(auto-save-visited-mode)		; 自动报错
+(setq inhibit-splash-screen t)		; 删除开屏幕界面
+(setq auto-save-default nil)		; 禁用自动保存文件，#.*#文件
+(setq make-backup-files nil)		; 禁用备份文件, ~后缀文件
+;; (setq create-lockfiles nil)		; 禁用lock文件，.#前缀，有用，避免同时编辑
+(setq ns-pop-up-frames nil)		; 强制使用复用当前frame打开新文件
+
+(use-package ivy
+  :config
+  (ivy-mode)
+
+  (require 'pyim-cregexp-utils)
+  (setq ivy-re-builders-alist
+	'((t . pyim-cregexp-ivy)))
+
+  ;; make swiper-isearch behave like isearch
+  (setq ivy-height-alist '((swiper-isearch . 1)))
+
+  (define-key ivy-minibuffer-map (kbd "<escape>") 'minibuffer-keyboard-quit))
+
+
+;;;;;;;;;;;;;;;; Bookmarks ;;;;;;;;;;;;;;;;
+;; bulit-in `bookmark' support web bookmarks
+(require 'bookmark)
+(require 'browse-url)
+
+;; 1. 定义跳转处理器：提取书签中的 URL，并调用浏览器打开
+(defun my/bookmark-jump-browser (bookmark)
+  "Jump to a web page bookmark using browse-url."
+  (browse-url (bookmark-prop-get bookmark 'location)))
+
+;; 给这个处理器打上类型标签，方便在书签列表中识别
+(put 'my/bookmark-jump-browser 'bookmark-handler-type "Web")
+
+;; 2. 定义一个交互式命令，用于手动添加网页书签
+(defun my/bookmark-set-url (url title)
+  "Set a bookmark for URL with TITLE."
+  (interactive "sURL: \nsTitle: ")
+  (bookmark-store title `((location . ,url)
+                          (handler . my/bookmark-jump-browser))
+                  nil))
+
+(global-set-key (kbd "M-`") 'list-bookmarks)
+(define-key bookmark-bmenu-mode-map [mouse-2] 'fei/bookmark-bmenu-this-window)
+
+(defun fei/bookmark-bmenu-this-window (event)
+  (interactive "e")
+  (mouse-set-point event)
+  (call-interactively 'bookmark-bmenu-this-window))
+
+
+;;;;;;;;;;;;;;;; 输入法 ;;;;;;;;;;;;;;;;
+
+(use-package sis			;自动切换输入法，`sis' 在终端下和 `kkp' 插件一起工作有有影响
+  ;; :hook
+  ;; 为指定的缓冲区启用 /context/ 和 /inline region/ 模式
+  ;; (((text-mode prog-mode) . sis-context-mode)
+  ;;  ((text-mode prog-mode) . sis-inline-mode))
+
+  :config
+  ;; 用于 MacOS
+  (sis-ism-lazyman-config
+
+   ;; 英文输入源可能是："ABC"、"US" 或其他
+   ;; "com.apple.keylayout.ABC"
+   "com.apple.keylayout.ABC"
+
+   ;; 其他语言输入源："rime"、"sogou" 或其他
+   ;; "im.rime.inputmethod.Squirrel.Rime"
+   "im.rime.inputmethod.Squirrel.Hans"
+   ;; "com.tencent.inputmethod.wetype.pinyin"
+   ;; "com.sogou.inputmethod.sogou.pinyin"
+   ;; "com.apple.inputmethod.SCIM.ITABC"
+   )
+
+  (setq sis-prefix-override-keys '("C-c" "C-x" "C-h" "C-r" "M-SPC" "M-o" "M-s"))
+  ;; 启用 /光标颜色/ 模式
+  (sis-global-cursor-color-mode t)
+  ;; 配置光标颜色
+  (setq sis-other-cursor-color "systemOrangeColor")
+  ;; 启用 /respect/ 模式
+  (sis-global-respect-mode t)
+  ;; 为所有缓冲区启用 /context/ 模式
+  (sis-global-context-mode t)
+  ;; 为所有缓冲区启用 /inline english/ 模式
+  ;; (sis-global-inline-mode t)
+  )
+
+;;;;;;;;;;;;;;;; rimel ;;;;;;;;;;;;;;;;
+
+(setq default-input-method "rimel")
+(with-eval-after-load 'rimel
+  ;; 可选：指定输入方案
+  (setq rimel-schema "luna_pinyin_simp")
+  ;; 可选：使用 prompt 展示候选（如果安装了 posframe,默认会使用 posframe）
+  (setq rimel-show-candidate 'prompt)
+  (add-to-list 'rimel-keymap '("C-h" . "C-h"))
+  (add-to-list 'rimel-keymap '("M-b" . "C-b"))
+  (add-to-list 'rimel-keymap '("M-f" . "C-f")))
+
+
+;;;;;;;;;;;;;;;; 常用 ;;;;;;;;;;;;;;;;
+
+(global-set-key (kbd "M-x") 'counsel-M-x)
+(global-set-key (kbd "C-h C-k") 'find-function-on-key)
+
+
+;;;;;;;;;;;;;;;; 编辑相关 ;;;;;;;;;;;;;;;;
+(require 'init-thing-edit)
+
+(save-place-mode)
+(electric-pair-mode)
+(delete-selection-mode)			; 选中文本后输入会覆盖
+(global-completion-preview-mode)
+(global-display-line-numbers-mode)
+;; (add-hook 'prog-mode-hook 'display-line-numbers-mode)
+(global-company-mode)
+
+(setq duplicate-line-final-position 1)
+
+(global-set-key (kbd "C-c SPC") 'set-mark-command)
+(global-set-key (kbd "M-s m") 'set-mark-command)
+(global-set-key (kbd "M-L") 'duplicate-dwim)
+
+;; 搜索定位（延迟到首次 isearch 时才启用 pyim 中文搜索，避免拖慢启动）
+;; (with-eval-after-load 'isearch
+;;   (pyim-isearch-mode))
+
+(global-set-key (kbd "C-s") 'swiper-isearch)
+(global-set-key (kbd "C-r") 'swiper-isearch-backward)
+(global-set-key (kbd "C-c k") 'counsel-rg)
+
+(global-set-key (kbd "s-b") 'eshell)
+(global-set-key (kbd "s-B") 'fei/eshell-cd-here)
+
+
+;; 快速导航
+(global-set-key (kbd "M-s M-d") 'iregister-point-or-text-to-register)
+(global-set-key (kbd "M-s M-u") 'iregister-latest-text)
+(global-set-key (kbd "M-s u") 'iregister-latest-text)
+(global-set-key (kbd "M-s M-h") 'iregister-jump-to-next-marker)
+
+(use-package markdown-mode
+  :config
+  (define-key markdown-mode-map (kbd "M-N") #'markdown-outline-next)
+  (define-key markdown-mode-map (kbd "M-P") #'markdown-outline-previous))
+
+
+;;;;;;;;;;;;;;;; Buffer Window 相关操作 ;;;;;;;;;;;;;;;;
+(setq split-width-threshold nil)
+
+(winner-mode)
+(global-tab-line-mode)
+;; (tab-bar-mode)
+;; (tab-bar-history-mode)
+
+(global-set-key (kbd "s-o") 'other-buffer-or-window)
+(global-set-key (kbd "s-O") 'mode-line-other-buffer)
+(global-set-key (kbd "s-i") 'ibuffer)
+(global-set-key (kbd "s-1") 'delete-other-windows)
+(global-set-key (kbd "M-s 1") 'delete-other-windows)
+(global-set-key (kbd "M-s M-1") 'delete-other-windows)
+(global-set-key (kbd "s-2") 'split-window-below)
+(global-set-key (kbd "M-s 2") 'split-window-below)
+(global-set-key (kbd "M-s 3") 'split-window-right)
+(global-set-key (kbd "s-l") 'new-buffer)
+(global-set-key (kbd "M-s M-i") 'ibuffer)
+(global-set-key (kbd "C-x C-b") 'bs-show)
+;; (global-set-key (kbd "C-x C-b") 'switch-to-buffer)
+;; (global-set-key (kbd "C-x C-b") 'counsel-switch-buffer)
+
+
+;;;;;;;;;;;;;;;; Dired ;;;;;;;;;;;;;;;;
+
+(use-package dired
+  :config
+  (setq delete-by-moving-to-trash t)	; 删除 `dired' 文件进入回收站
+  (define-key dired-mode-map (kbd "b") 'dired-up-directory)
+  (define-key dired-mode-map [mouse-3] 'fei/dired-mouse-find-file-externally)
+  (define-key dired-mode-map [mouse-2] 'dired-mouse-find-file))
+
+(use-package dirvish
+  :config
+  (dirvish-override-dired-mode)
+  (dirvish-side-follow-mode)
+  (setq dirvish-use-header-line nil) ; header-line的显示不支持鼠标点击
+  (define-key dired-mode-map (kbd "C-i") 'dirvish-layout-switch)
+  (global-set-key (kbd "M-g M-s") 'dirvish-side))
+
+(defun fei/dired-mouse-find-file-externally (event)
+  (interactive "e")
+  (mouse-set-point event)
+  (call-interactively 'browse-url-of-dired-file))
+
+(defun new-buffer ()
+  "refer to `evil-buffer-new'"
+  (interactive)
+  (switch-to-buffer (generate-new-buffer "*new*")))
+
+(defun other-buffer-or-window ()
+  (interactive)
+  (if (one-window-p)
+      (mode-line-other-buffer)
+    (call-interactively 'other-window)))
+
+(defun insert-date ()
+  (interactive)
+  (insert (format-time-string "%Y-%m-%d")))
+
+(defun insert-time ()
+  (interactive)
+  (insert (format-time-string "%H:%M")))
+
+(global-set-key [mouse-3] 'occur-mouse-dwim)
+
+(defun occur-mouse-dwim (event)
+  "在鼠标处运行 `occur'，智能决定搜索什么。
+- 如果 region 处于激活状态（`use-region-p'），使用选中的文本；
+- 否则使用鼠标位置的单词（与 `occur-word-at-mouse' 相同）。
+默认对选中文本做字面匹配（`regexp-quote'）；带前缀参数时按正则处理。"
+  (interactive "e")
+  (let* ((use-regexp current-prefix-arg)
+         (text (if (use-region-p)
+                   (buffer-substring-no-properties
+                    (region-beginning) (region-end))
+                 (thing-at-mouse event 'symbol)))
+         (text (and text (string-trim text))))
+    (if (or (null text) (string-empty-p text))
+        (user-error "没有选中文本，鼠标位置也没有单词")
+      (occur (if use-regexp text (regexp-quote text))))))
+
+
+(global-set-key (kbd "C-;") 'occur-dwim)
+(global-set-key (kbd "C-'") 'jump-to-register)
+
+(defun occur-dwim ()
+  "在光标处运行 `occur'，智能决定搜索什么。
+- 如果 region 处于激活状态（`use-region-p'），使用选中的文本；
+- 否则使用光标位置的单词（与 `occur-word-at-mouse' 相同）。
+默认对选中文本做字面匹配（`regexp-quote'）；带前缀参数时按正则处理。"
+  (interactive)
+  (let* ((use-regexp current-prefix-arg)
+         (text (if (use-region-p)
+                   (buffer-substring-no-properties
+                    (region-beginning) (region-end))
+                 (thing-at-point 'symbol)))
+         (text (and text (string-trim text))))
+    (if (or (null text) (string-empty-p text))
+        (user-error "没有选中文本，光标位置也没有单词")
+      (occur (if use-regexp text (regexp-quote text))))))
+
+
+;;;;;;;;;;;; 快速启动应用、文件、文件夹、网页 ;;;;;;;;;;;;
+(require 'zoxide)
+(require 'searchbox)
+
+(recentf-mode)
+(zoxide-eshell-mode)
+
+(use-package counsel-chrome-bm
+  :config
+  (setq counsel-chrome-bm-file "~/Library/Application Support/Microsoft Edge/Default/Bookmarks")
+  (setq counsel-chrome-bm-default-action #'counsel-chrome-bm--open)
+  (global-set-key (kbd "C-c b") 'counsel-chrome-bm)
+  (global-set-key (kbd "s-G") 'counsel-chrome-bm))
+
+;; (require 'eee)	; 非常喜欢的一个插件，有时间一定要研究研究具体的实现
+(use-package eee
+  :config
+  (setq ee-terminal-command "ghostty")
+  (global-set-key (kbd "s-y") 'ee-yazi)
+  (global-set-key (kbd "C-M-y") 'ee-yazi)
+  (global-set-key (kbd "s-r") 'ee-rg)
+  (global-set-key (kbd "C-M-g") 'ee-rg)
+  (global-set-key (kbd "M-s l") 'ee-line)
+  (global-set-key (kbd "M-s M-l") 'ee-line)
+  (global-set-key (kbd "M-s M-k") 'ee-rg)
+  (global-set-key (kbd "M-s k") 'ee-rg))
+
+(global-set-key (kbd "C-c j") 'recentf-open)
+(global-set-key (kbd "M-s M-b") 'searchbox-switch-to-buffer)
+(global-set-key (kbd "M-s M-g") 'searchbox-search)
+(global-set-key (kbd "s-g") 'searchbox-search)
+
+(global-set-key (kbd "<f8>") 'my/random-note)
+
+(global-set-key (kbd "M-0") 'fei/find-init-file)
+(global-set-key (kbd "M-1") 'my-open-daily-file)
+(global-set-key (kbd "M-2") 'fei/open-emacs-config-directory)
+(global-set-key (kbd "M-3") 'fei/open-sanbox-directory)
+(global-set-key (kbd "M-4") 'fei/open-blog-directory)
+
+;; 将 Ghostty CLI 目录添加到 Emacs 的 exec-path 变量中
+(add-to-list 'exec-path "/Applications/Ghostty.app/Contents/MacOS")
+
+(use-package terminal-here
+  :config
+  (setq terminal-here-mac-terminal-command 'ghostty)
+  (global-set-key (kbd "M-s j") 'terminal-here)
+  (global-set-key (kbd "M-s M-j") 'terminal-here))
+
+(defun fei/open-sanbox-directory ()
+  (interactive)
+  (find-file "~/Sandbox"))
+
+(defun fei/open-blog-directory ()
+  (interactive)
+  (find-file "/Users/zhaiyongfei/Sandbox/repos/feiyongzhai.github.io/"))
+
+(defun fei/open-emacs-config-directory ()
+  (interactive)
+  (find-file user-emacs-directory))
+
+(defun fei/find-init-file ()
+  (interactive)
+  (find-file (expand-file-name "init.el" user-emacs-directory)))
+
+;; 应用
+;; @REF: https://emacs-china.org/t/leader-vscode/19166/29?u=yongfeizhai
+;; @REF: https://emacs-china.org/t/vscode-vscode-emacs/22927/11
+(defalias 'code 'open-current-file-with-vscode)
+(defun open-current-file-with-vscode ()
+  (interactive)
+  (let ((line (number-to-string (line-number-at-pos)))
+	;; emacs 中的 column 是从 0 开始计数的，vscode 的 column 是从 1 开始计数的
+	(column (number-to-string (1+ (current-column)))))
+    (start-process "vscode" nil "code" "--goto"
+		   (concat (or (buffer-file-name)
+			       default-directory)
+			   ":" line ":" column))))
+
+
+;;;;;;;;;;;; 区分终端和图形界面的配置 ;;;;;;;;;;;;
+(global-set-key (kbd "M-9") #'my/new-blog-post)
+
+(if (display-graphic-p)
+    (global-set-key (kbd "C-c m") 'counsel-osx-app)
+  ;; 终端环境生效的配置
+  (menu-bar-mode -1)
+  (global-set-key (kbd "C-c m") 'counsel-window-tool)
+  (context-menu-mode -1)
+  (xterm-mouse-mode)
+  (use-package kkp
+    :config
+    (global-kkp-mode)))
+
+
+;;;;;;;;;;;; 博客相关配置 ;;;;;;;;;;;;
+(global-set-key (kbd "M-9") #'my/new-blog-post)
+
+(defun my/new-blog-post (title)
+  "用 TITLE 新建博客文章，文件夹名按当前时间自动生成，并打开生成的 index.md。"
+  (interactive "s文章标题: ")
+  (let* ((root "/Users/zhaiyongfei/Sandbox/repos/feiyongzhai.github.io/")
+         (default-directory root)
+         (slug (format-time-string "%Y-%m-%d-%H%M%S"))
+         (cmd (format "npm run new -- %s %s"
+                      (shell-quote-argument title)
+                      (shell-quote-argument slug)))
+         (output (shell-command-to-string cmd))
+         (file (when (string-match
+                      "\\(?:已创建\\|Created\\)[ \t]+\\([^ \t\r\n]+\\)"
+                      output)
+                 (match-string 1 output))))
+    (cond
+     (file
+      (find-file (expand-file-name file root))
+      (goto-char (point-max))
+      (message "已创建并打开：%s" file))
+     (t
+      (message "创建失败，命令输出：\n%s" output)
+      nil))))
+
+
+;; 实验性质的快捷键
+(global-set-key (kbd "M-n") 'tab-line-switch-to-next-tab) ;实测用下来不好用，考虑修改成别的按键
+(global-set-key (kbd "M-p") 'tab-line-switch-to-prev-tab) ;实测用下来不好用，考虑修改成别的按键
+(with-eval-after-load 'markdown-mode
+  (define-key markdown-mode-map (kbd "M-n") nil)
+  (define-key markdown-mode-map (kbd "M-p") nil))
+
+(with-eval-after-load 'ibuffer
+  (define-key ibuffer-mode-map (kbd "M-n") nil)
+  (define-key ibuffer-mode-map (kbd "M-p") nil))
+
+;; 最终发现把 zellij 的 C-g 快捷键 C-M-g 的影响最小
+;; (global-set-key (kbd "C-M-g") (kbd "C-g")) ;和 zellij 配合
+;; (define-key key-translation-map (kbd "C-M-g") (kbd "C-g"))
+
+
+;; 实验性质 / 尝鲜 插件（autoload 延迟加载，用到时才加载）
+
+;; 仅登记 load-path，无加载开销
+(dolist (dir '("packages/egfx"
+               "apps/egfx-browser"
+               "packages/egaf/"
+               "apps/egaf-ncm/"
+               "apps/egaf-monitor/"
+               "packages/egfx-audio"
+               "packages/egfx-wgpu"
+               "games/egfx-game"
+               "games/egfx-retro"
+               "games/egfx-doom"
+               "games/egfx-bevy"
+               "games/egfx-arcade"))
+  (add-to-list 'load-path (expand-file-name dir "/Users/zhaiyongfei/sandbox/repos/emacs-gfx")))
+
+;; 首次调用时才加载对应包（依赖由包内部自行 require）
+(autoload 'egfx-browser-open "egfx-browser" nil t)
+(autoload 'egfx-arcade "egfx-arcade" nil t)
+(autoload 'egaf-ncm "egaf-ncm" nil t)
+(autoload 'egaf-monitor "egaf-monitor" nil t)
+
+(with-eval-after-load 'egfx-browser
+  (setq egfx-browser-tab-style 'popover))
+(global-set-key (kbd "C-c o") 'egfx-browser-open)
+
+(custom-set-variables
+ ;; custom-set-variables was added by Custom.
+ ;; If you edit it by hand, you could mess it up, so be careful.
+ ;; Your init file should contain only one such instance.
+ ;; If there is more than one, they won't work right.
+ '(package-selected-packages
+   '(amx atom-one-dark-theme autumn-light-theme avy company counsel
+	 counsel-chrome-bm counsel-osx-app dakrone-light-theme dirvish
+	 google-translate goto-chg iregister kkp lua-mode magit
+	 markdown-mode markdown-ts-appear nano-theme neotree
+	 nord-theme posframe pyim pyim-basedict rimel sis smex
+	 terminal-here websocket zenburn-theme)))
+
+(put 'narrow-to-region 'disabled nil)

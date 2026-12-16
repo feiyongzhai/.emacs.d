@@ -1,9 +1,10 @@
 ;; -*- lexical-binding: t; -*-
 
 ;; UI
-(scroll-bar-mode -1)
 (tool-bar-mode -1)
+(scroll-bar-mode -1)
 (global-hl-line-mode)
+(setq-default cursor-type 'bar)
 
 (package-initialize)			; atom-one-dark 是第三方主题，需要先加载
 
@@ -27,11 +28,13 @@
 
 ;; 在首个 frame 创建前设置默认字体，避免启动时先以默认小字体显示
 (set-face-attribute 'default nil
-                    :family "PT Mono"
-                    :height 180
+                    :family "Menlo"
+                    :height 160
                     :weight 'regular
                     :slant 'normal
                     :width 'normal)
+
+(set-face-attribute 'tab-line nil :height 1.0)
 
 ;; MISC
 (defmacro li (&rest body)

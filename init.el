@@ -147,7 +147,6 @@
 (setq duplicate-line-final-position 1)
 
 (global-set-key (kbd "C-c SPC") 'set-mark-command)
-(global-set-key (kbd "M-s m") 'set-mark-command)
 (global-set-key (kbd "M-L") 'duplicate-dwim)
 
 ;; 搜索定位（延迟到首次 isearch 时才启用 pyim 中文搜索，避免拖慢启动）
@@ -157,16 +156,16 @@
 (global-set-key (kbd "C-s") 'swiper-isearch)
 (global-set-key (kbd "C-r") 'swiper-isearch-backward)
 (global-set-key (kbd "C-c k") 'counsel-rg)
+(global-set-key (kbd "C-c g") 'counsel-git)
 
 (global-set-key (kbd "s-b") 'eshell)
 (global-set-key (kbd "s-B") 'fei/eshell-cd-here)
 
 
 ;; 快速导航
-(global-set-key (kbd "M-s M-d") 'iregister-point-or-text-to-register)
-(global-set-key (kbd "M-s M-u") 'iregister-latest-text)
-(global-set-key (kbd "M-s u") 'iregister-latest-text)
-(global-set-key (kbd "M-s M-h") 'iregister-jump-to-next-marker)
+(global-set-key (kbd "M-g M-w") 'iregister-point-or-text-to-register)
+(global-set-key (kbd "M-g 1") 'iregister-jump-to-next-marker)
+(global-set-key (kbd "M-g 2") 'iregister-latest-text)
 
 (use-package markdown-mode
   :config
@@ -223,7 +222,7 @@
 (defun new-buffer ()
   "refer to `evil-buffer-new'"
   (interactive)
-  (switch-to-buffer (generate-new-buffer "*new*")))
+  (pop-to-buffer (generate-new-buffer "*new*")))
 
 (defun other-buffer-or-window ()
   (interactive)
@@ -411,11 +410,20 @@
   (define-key ibuffer-mode-map (kbd "M-n") nil)
   (define-key ibuffer-mode-map (kbd "M-p") nil))
 
-
 (global-set-key (kbd "M-t") 'toggle-truncate-lines)
 (global-set-key (kbd "M-s M-s") 'bs-show)
 (global-set-key (kbd "M-s g") 'magit)
+(global-set-key (kbd "M-s q") 'quit-window)
+(global-set-key (kbd "M-s <mouse-3>") 'kill-current-buffer)
+(global-set-key [M-mouse-3] 'searchbox-mouse-search)
 
+(with-eval-after-load 'bs
+  (define-key bs-mode-map [mouse-1] 'fei/bs-mouse-select))
+
+(defun fei/bs-mouse-select (event)
+  (interactive "e")
+  (mouse-set-point event)
+  (call-interactively 'bs-select))
 
 ;; 最终发现把 zellij 的 C-g 快捷键 C-M-g 的影响最小
 ;; (global-set-key (kbd "C-M-g") (kbd "C-g")) ;和 zellij 配合

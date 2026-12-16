@@ -139,10 +139,10 @@
 (save-place-mode)
 (electric-pair-mode)
 (delete-selection-mode)			; 选中文本后输入会覆盖
-(global-completion-preview-mode)
+(global-company-mode)			; 和`global-completion-preview-mode'使用一个就可以了
+;; (global-completion-preview-mode)
 (global-display-line-numbers-mode)
 ;; (add-hook 'prog-mode-hook 'display-line-numbers-mode)
-(global-company-mode)
 
 (setq duplicate-line-final-position 1)
 
@@ -411,37 +411,19 @@
   (define-key ibuffer-mode-map (kbd "M-n") nil)
   (define-key ibuffer-mode-map (kbd "M-p") nil))
 
+
+(global-set-key (kbd "M-t") 'toggle-truncate-lines)
+(global-set-key (kbd "M-s M-s") 'bs-show)
+(global-set-key (kbd "M-s g") 'magit)
+
+
 ;; 最终发现把 zellij 的 C-g 快捷键 C-M-g 的影响最小
 ;; (global-set-key (kbd "C-M-g") (kbd "C-g")) ;和 zellij 配合
 ;; (define-key key-translation-map (kbd "C-M-g") (kbd "C-g"))
 
 
 ;; 实验性质 / 尝鲜 插件（autoload 延迟加载，用到时才加载）
-
-;; 仅登记 load-path，无加载开销
-(dolist (dir '("packages/egfx"
-               "apps/egfx-browser"
-               "packages/egaf/"
-               "apps/egaf-ncm/"
-               "apps/egaf-monitor/"
-               "packages/egfx-audio"
-               "packages/egfx-wgpu"
-               "games/egfx-game"
-               "games/egfx-retro"
-               "games/egfx-doom"
-               "games/egfx-bevy"
-               "games/egfx-arcade"))
-  (add-to-list 'load-path (expand-file-name dir "/Users/zhaiyongfei/sandbox/repos/emacs-gfx")))
-
-;; 首次调用时才加载对应包（依赖由包内部自行 require）
-(autoload 'egfx-browser-open "egfx-browser" nil t)
-(autoload 'egfx-arcade "egfx-arcade" nil t)
-(autoload 'egaf-ncm "egaf-ncm" nil t)
-(autoload 'egaf-monitor "egaf-monitor" nil t)
-
-(with-eval-after-load 'egfx-browser
-  (setq egfx-browser-tab-style 'popover))
-(global-set-key (kbd "C-c o") 'egfx-browser-open)
+(load (expand-file-name "extensions/fei-egfx.el" user-emacs-directory))
 
 (custom-set-variables
  ;; custom-set-variables was added by Custom.

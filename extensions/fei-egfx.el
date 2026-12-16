@@ -1,0 +1,53 @@
+;;; fei-egfx.el --- emacs-gfx 相关实验性配置 -*- lexical-binding: t; -*-
+
+;; 实验性质 / 尝鲜 插件（autoload 延迟加载，用到时才加载）
+
+;; 仅登记 load-path，无加载开销
+(dolist (dir '("packages/egfx"
+               "apps/egfx-browser"
+               "packages/egaf/"
+               "apps/egaf-ncm/"
+               "apps/egaf-monitor/"
+               "packages/egfx-audio"
+               "packages/egfx-wgpu"
+               "games/egfx-game"
+               "games/egfx-retro"
+               "games/egfx-doom"
+               "games/egfx-bevy"
+               "games/egfx-arcade"))
+  (add-to-list 'load-path (expand-file-name dir "/Users/zhaiyongfei/sandbox/repos/emacs-gfx")))
+
+;; 首次调用时才加载对应包（依赖由包内部自行 require）
+(autoload 'egfx-browser-open "egfx-browser" nil t)
+(autoload 'egfx-arcade "egfx-arcade" nil t)
+(autoload 'egaf-ncm "egaf-ncm" nil t)
+(autoload 'egaf-monitor "egaf-monitor" nil t)
+
+(with-eval-after-load 'egfx-browser
+  (egfx-browser-browse-url-install)
+  (setq egfx-browser-chrome-layout 'minimal))
+(global-set-key (kbd "C-c o") 'egfx-browser-open)
+
+;; bs-show: 增加一个只列出 egfx-browser 相关 buffer 的 configuration，
+;; 在 bs 选择菜单中按 w 切换。
+(with-eval-after-load 'bs
+  (defun fei/bs--egfx-browser-buffer-p (buf)
+    "Return non-nil if BUF is an egfx-browser buffer."
+    (string-match-p "\\`\\*\\(?:Browser\\|egfx-browser\\)" (buffer-name buf)))
+  (defun fei/bs--not-egfx-browser-buffer (buf)
+    "Return non-nil if BUF is NOT an egfx-browser buffer."
+    (not (fei/bs--egfx-browser-buffer-p buf)))
+  ;; (NAME must-show-regexp must-show-function dont-show-regexp dont-show-function sort-function)
+  (add-to-list 'bs-configurations
+               '("egfx-browser" nil nil nil fei/bs--not-egfx-browser-buffer nil))
+  (defun fei/bs-egfx-browser-buffers ()
+    "在 bs 菜单中切换到只列出 egfx-browser buffer 的 configuration。"
+    (interactive)
+    (bs-set-configuration "egfx-browser")
+    (bs--redisplay t)
+    (bs--set-window-height)
+    (message "Selected configuration: egfx-browser"))
+  (define-key bs-mode-map "w" #'fei/bs-egfx-browser-buffers))
+
+(provide 'fei-egfx)
+;;; fei-egfx.el ends here

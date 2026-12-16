@@ -3,6 +3,10 @@
 (defvar searchbox-string nil)
 (defvar searchbox-string-hist nil)
 (defvar searchbox-string-hist-idx 0)
+(defvar searchbox-previous-window nil
+  "打开搜索框之前选中的窗口。
+供 `display-buffer-in-previous-window' 使用（该 action 支持以变量名
+作为 `previous-window' 的值）。")
 
 (defvar searchbox-sites
   '(
@@ -41,9 +45,19 @@
 ;;;;;;;;;;;;;;;; 站点搜索命令 ;;;;;;;;;;;;;;;;
 
 (defun searchbox-search-site (label)
-  "用站点 LABEL 搜索 `searchbox-string'。"
-  (browse-url (concat (searchbox-get-sites-url label)
-                      (url-encode-url searchbox-string))))
+  "用站点 LABEL 搜索 `searchbox-string'。
+
+`browse-url' 若会在 Emacs 窗口内显示内容（如 egfx-browser、eww 等走
+`display-buffer' 的浏览器），通过 `display-buffer-overriding-action'
+让它优先复用打开搜索框之前的窗口 `searchbox-previous-window'，
+而不是占用搜索框窗口或新拆一个窗口。
+若 `browse-url' 交给外部浏览器（不调用 `display-buffer'），
+则该动态绑定完全不起作用，窗口与焦点保持不变。"
+  (let ((display-buffer-overriding-action
+         '(display-buffer-in-previous-window
+           (previous-window . searchbox-previous-window))))
+    (browse-url (concat (searchbox-get-sites-url label)
+                        (url-encode-url searchbox-string)))))
 
 (defun searchbox--shortcut (label)
   "从站点标签中取快捷键字符，如 \"谷歌(g)\" -> \"g\"。"
@@ -103,7 +117,7 @@
   (setq searchbox-string-hist-idx
 	;; @REF: https://emacs.stackexchange.com/questions/10492/how-to-get-element-number-in-a-list
 	(cl-position searchbox-string searchbox-string-hist :test 'equal))
-  (browse-url (concat (searchbox-get-sites-url "谷歌(g)") searchbox-string))
+  (searchbox-search-site "谷歌(g)")
   (searchbox-refresh-buffer))
 
 (defun searchbox-prev-hist ()
@@ -234,7 +248,13 @@
 	          (body-function . (lambda (w)
                                      ;; (toggle-truncate-lines 1)
                                      (fit-window-to-buffer w)))
-                  (window-parameters . ((mode-line-format . none)))
+                  ;; 将搜索框 window 标记为 strongly dedicated，并禁止
+                  ;; `other-window' 等选中它。这样其它代码（如
+                  ;; `switch-to-buffer'、`pop-to-buffer'、`display-buffer'）
+                  ;; 就不会把其它 buffer 显示/替换到这个仅一行的 window 中。
+                  (dedicated . t)
+                  (window-parameters . ((mode-line-format . none)
+                                        (no-other-window . t)))
 	          ))))
 
 (defun searchbox-buffer-search ()
@@ -245,6 +265,9 @@
 
 (defun searchbox-switch-to-buffer ()
   (interactive)
+  (let ((win (get-buffer-window searchbox-buffer)))
+    (unless (and win (eq (selected-window) win))
+      (setq searchbox-previous-window (selected-window))))
   (searchbox-refresh-buffer)
   (select-window (get-buffer-window searchbox-buffer)))
 
@@ -293,7 +316,7 @@
 (defun searchbox-create-button (label)
   ;; @REF：https://www.bilibili.com/video/BV1Pz4y1y7p9?p=2&vd_source=90a81ebe657f51bd739567296e1a9a37
   (insert-button
-   label 'action `(lambda (_) (browse-url (concat ,(searchbox-get-sites-url label) searchbox-string)))))
+   label 'action (lambda (_) (searchbox-search-site label))))
 
 
 ;;; 想法：用 tabulated-list-mode 显示 searchbox-string-hist，还没有实现。

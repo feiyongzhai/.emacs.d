@@ -344,4 +344,20 @@
     (searchbox-hist-list-do-refresh)
     (tabulated-list-print)))
 
+
+
+(defun searchbox-mouse-search (event)
+  "通过鼠标快速搜索。"
+  (interactive "e")
+  (let* ((use-regexp current-prefix-arg)
+         (text (if (use-region-p)
+                   (buffer-substring-no-properties
+                    (region-beginning) (region-end))
+                 (thing-at-mouse event 'symbol)))
+         (text (and text (string-trim text))))
+    (if (or (null text) (string-empty-p text))
+        (user-error "没有选中文本，鼠标位置也没有单词")
+      (browse-url (concat "https://www.google.com/search?ie=utf-8&q="
+			   (url-encode-url (if use-regexp text (regexp-quote text))))))))
+
 (provide 'searchbox)

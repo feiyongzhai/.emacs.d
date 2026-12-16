@@ -38,11 +38,47 @@
 (defun searchbox-get-sites-url (name)
   (alist-get name searchbox-sites nil nil 'string=))
 
+;;;;;;;;;;;;;;;; 站点搜索命令 ;;;;;;;;;;;;;;;;
+
+(defun searchbox-search-site (label)
+  "用站点 LABEL 搜索 `searchbox-string'。"
+  (browse-url (concat (searchbox-get-sites-url label)
+                      (url-encode-url searchbox-string))))
+
+(defun searchbox--shortcut (label)
+  "从站点标签中取快捷键字符，如 \"谷歌(g)\" -> \"g\"。"
+  (when (string-match "(\\(.\\))$" label)
+    (match-string 1 label)))
+
+;; 快捷站点表：(命令名 . 站点标签)。
+;; 标签括号里的单个字符就是该命令在搜索 buffer 中的快捷键，
+;; 也是按钮展示的文本，如 "谷歌(g)" 的快捷键为 g。
+(defvar searchbox-quick-commands
+  '((searchbox-search-google   . "谷歌(g)")
+    (searchbox-search-bilibili . "哔站(b)")
+    (searchbox-search-zhihu    . "知乎(z)")
+    (searchbox-search-baidu    . "百度(B)")
+    (searchbox-search-github   . "Github(G)")
+    (searchbox-search-youtube  . "油管(y)")
+    (searchbox-search-sogou    . "搜狗(S)")
+    (searchbox-search-douyin   . "抖音(D)")
+    (searchbox-search-weibo    . "微博(W)")
+    (searchbox-search-quword   . "趣词(d)")
+    (searchbox-search-xueshu   . "谷歌学术(x)")))
+
+;; 由表批量生成命令（defalias + 闭包），避免逐个手写重复的 defun。
+(dolist (spec searchbox-quick-commands)
+  (defalias (car spec)
+    (let ((label (cdr spec)))
+      (lambda ()
+        (interactive)
+        (searchbox-search-site label)))
+    (format "用 %s 搜索。" (cdr spec))))
+
 (defun searchbox-switch-engine ()
   (interactive)
-  (let* ((name (completing-read "切换引擎: " (mapcar (lambda (x) (car x)) searchbox-sites)))
-	 (url (searchbox-get-sites-url name)))
-    (browse-url (concat url (url-encode-url searchbox-string)))))
+  (let* ((name (completing-read "切换引擎: " (mapcar (lambda (x) (car x)) searchbox-sites))))
+    (searchbox-search-site name)))
 
 (defun eshell/s (&rest input)
   (interactive)
@@ -52,8 +88,7 @@
 	(setq searchbox-string (read-string "搜索(谷歌)：" nil 'searchbox-string-hist))
       (setq searchbox-string in)))
   (setq searchbox-string-hist-idx 0) ;重置 `searchbox-string-hist-idx'
-  (browse-url (concat (searchbox-get-sites-url "谷歌(g)")
-		      (url-encode-url searchbox-string))))
+  (searchbox-search-site "谷歌(g)"))
 
 (defun searchbox-search (&optional initial-input)
   (interactive)
@@ -137,19 +172,9 @@
       (insert " ")
 
       (insert-button "Quit" 'action `(lambda (_) (quit-window)))
-      (insert " | ")
-      (searchbox-create-button "谷歌(g)" (searchbox-get-sites-url "谷歌(g)"))
-      (searchbox-create-button "哔站(b)" (searchbox-get-sites-url "哔站(b)"))
-      (searchbox-create-button "知乎(z)" (searchbox-get-sites-url "知乎(z)"))
-      (searchbox-create-button "百度(B)" (searchbox-get-sites-url "百度(B)"))
-      (searchbox-create-button "Github(G)" (searchbox-get-sites-url "Github(G)"))
-      (searchbox-create-button "油管(y)" (searchbox-get-sites-url "油管(y)"))
-      ;; (insert "\n")
-      (searchbox-create-button "搜狗(S)" (searchbox-get-sites-url "搜狗(S)"))
-      (searchbox-create-button "抖音(D)" (searchbox-get-sites-url "抖音(D)"))
-      (searchbox-create-button "微博(W)" (searchbox-get-sites-url "微博(W)"))
-      (searchbox-create-button "趣词(d)" (searchbox-get-sites-url "趣词(d)"))
-      (searchbox-create-button "谷歌学术(x)" (searchbox-get-sites-url "谷歌学术(x)") t)
+      (dolist (spec searchbox-quick-commands)
+	(insert " | ")
+	(searchbox-create-button (cdr spec)))
       (goto-char (point-min))
 
       (read-only-mode)
@@ -159,18 +184,9 @@
 	   (evil-emacs-state))
       (let ((map (make-sparse-keymap)))
 	(set-keymap-parent map (current-local-map))
-	(define-key map "B" #'searchbox-search-baidu)
-	(define-key map "b" #'searchbox-search-bilibili)
-	(define-key map "g" #'searchbox-search-google)
-	(define-key map "G" #'searchbox-search-github)
-	(define-key map "d" #'searchbox-search-quword)
-	(define-key map "S" #'searchbox-search-sogou)
-	(define-key map "W" #'searchbox-search-weibo)
-	(define-key map "D" #'searchbox-search-douyin)
-	(define-key map "z" #'searchbox-search-zhihu)
-	(define-key map "y" #'searchbox-search-youtube)
 	(define-key map "r" #'searchbox-research-from-hist)
-	(define-key map "x" #'searchbox-search-xueshu)
+	(dolist (spec searchbox-quick-commands)
+	  (define-key map (searchbox--shortcut (cdr spec)) (car spec)))
 	(define-key map "h" #'searchbox-switch-engine)
 	(define-key map "c" #'searchbox-switch-engine)
 	(define-key map "t" #'toggle-truncate-lines)
@@ -274,66 +290,10 @@
        (kill-new searchbox-string)
        (message searchbox-string)))
 
-(defun searchbox-create-button (label link &optional last)
+(defun searchbox-create-button (label)
   ;; @REF：https://www.bilibili.com/video/BV1Pz4y1y7p9?p=2&vd_source=90a81ebe657f51bd739567296e1a9a37
   (insert-button
-   label 'action `(lambda (_) (browse-url (concat ,link searchbox-string))))
-  (unless last (insert " | ")))
-
-(defun searchbox-search-xueshu ()
-  (interactive)
-  (browse-url (concat (searchbox-get-sites-url "谷歌学术(x)")
-		      (url-encode-url searchbox-string))))
-
-(defun searchbox-search-sogou ()
-  (interactive)
-  (browse-url (concat (searchbox-get-sites-url "搜狗(S)")
-		      (url-encode-url searchbox-string))))
-
-(defun searchbox-search-youtube ()
-  (interactive)
-  (browse-url (concat (searchbox-get-sites-url "油管(y)")
-		      (url-encode-url searchbox-string))))
-
-(defun searchbox-search-github ()
-  (interactive)
-  (browse-url (concat (searchbox-get-sites-url "Github(G)")
-		      (url-encode-url searchbox-string))))
-
-(defun searchbox-search-baidu ()
-  (interactive)
-  (browse-url (concat (searchbox-get-sites-url "百度(B)")
-		      (url-encode-url searchbox-string))))
-
-(defun searchbox-search-zhihu ()
-  (interactive)
-  (browse-url (concat (searchbox-get-sites-url "知乎(z)")
-		      (url-encode-url searchbox-string))))
-
-(defun searchbox-search-google ()
-  (interactive)
-  (browse-url (concat (searchbox-get-sites-url "谷歌(g)")
-		      (url-encode-url searchbox-string))))
-
-(defun searchbox-search-bilibili ()
-  (interactive)
-  (browse-url (concat (searchbox-get-sites-url "哔站(b)")
-		      (url-encode-url searchbox-string))))
-
-(defun searchbox-search-quword ()
-  (interactive)
-  (browse-url (concat (searchbox-get-sites-url "趣词(d)")
-		      (url-encode-url searchbox-string))))
-
-(defun searchbox-search-weibo ()
-  (interactive)
-  (browse-url (concat (searchbox-get-sites-url "微博(W)")
-		      (url-encode-url searchbox-string))))
-
-(defun searchbox-search-douyin ()
-  (interactive)
-  (browse-url (concat (searchbox-get-sites-url "抖音(D)")
-		      (url-encode-url searchbox-string))))
+   label 'action `(lambda (_) (browse-url (concat ,(searchbox-get-sites-url label) searchbox-string)))))
 
 
 ;;; 想法：用 tabulated-list-mode 显示 searchbox-string-hist，还没有实现。

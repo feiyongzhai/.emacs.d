@@ -428,6 +428,9 @@
 (global-set-key (kbd "M-s <mouse-3>") 'kill-current-buffer)
 (global-set-key [M-mouse-3] 'searchbox-mouse-search)
 
+(global-set-key (kbd "C-x C-k") 'kill-current-buffer)
+(global-set-key (kbd "C--") 'undo)	;like `pi'
+
 (with-eval-after-load 'bs
   (define-key bs-mode-map [mouse-1] 'fei/bs-mouse-select))
 

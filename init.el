@@ -196,6 +196,17 @@
 ;; (global-set-key (kbd "C-x C-b") 'switch-to-buffer)
 ;; (global-set-key (kbd "C-x C-b") 'counsel-switch-buffer)
 
+(use-package sidebuf
+  :config
+  (add-hook 'sidebuf-mode-hook (lambda () (display-line-numbers-mode -1)))
+  (global-set-key (kbd "M-s TAB") 'sidebuf-select-window)
+  (define-key sidebuf-mode-map [mouse-1] 'fei/sidebuf-mouse-select)
+  (defun fei/sidebuf-mouse-select (event)
+    (interactive "e")
+    (mouse-set-point event)
+    (call-interactively 'sidebuf-select))
+  )
+
 
 ;;;;;;;;;;;;;;;; Dired ;;;;;;;;;;;;;;;;
 
@@ -443,7 +454,13 @@
 	 counsel-chrome-bm counsel-osx-app dakrone-light-theme dirvish
 	 google-translate goto-chg iregister kkp lua-mode magit
 	 markdown-mode markdown-ts-appear nano-theme neotree
-	 nord-theme posframe pyim pyim-basedict rimel sis smex
+	 nord-theme posframe pyim pyim-basedict rimel sidebuf sis smex
 	 terminal-here websocket zenburn-theme)))
 
 (put 'narrow-to-region 'disabled nil)
+(custom-set-faces
+ ;; custom-set-faces was added by Custom.
+ ;; If you edit it by hand, you could mess it up, so be careful.
+ ;; Your init file should contain only one such instance.
+ ;; If there is more than one, they won't work right.
+ )

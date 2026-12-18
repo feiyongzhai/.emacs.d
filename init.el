@@ -366,6 +366,12 @@
 		   (concat (or (buffer-file-name)
 			       default-directory)
 			   ":" line ":" column))))
+;; 用思源笔记打开
+(defun siyuan ()
+  (interactive)
+  (start-process "siyuan" nil "open" "-a" "siyuan"
+		 (concat (or (buffer-file-name)
+			     default-directory))))
 
 
 ;;;;;;;;;;;; 区分终端和图形界面的配置 ;;;;;;;;;;;;
@@ -427,6 +433,7 @@
 (global-set-key (kbd "M-s q") 'quit-window)
 (global-set-key (kbd "M-s <mouse-3>") 'kill-current-buffer)
 (global-set-key [M-mouse-3] 'searchbox-mouse-search)
+(global-set-key [C-down-mouse-1] 'recentf-open-files)
 
 (global-set-key (kbd "C-x C-k") 'kill-current-buffer)
 (global-set-key (kbd "C--") 'undo)	;like `pi'
@@ -455,8 +462,8 @@
  '(package-selected-packages
    '(amx atom-one-dark-theme autumn-light-theme avy company counsel
 	 counsel-chrome-bm counsel-osx-app dakrone-light-theme dirvish
-	 google-translate goto-chg iregister kkp lua-mode magit
-	 markdown-mode markdown-ts-appear nano-theme neotree
+	 google-translate goto-chg imenu-list iregister kkp lua-mode
+	 magit markdown-mode markdown-ts-appear nano-theme neotree
 	 nord-theme posframe pyim pyim-basedict rimel sidebuf sis smex
 	 terminal-here websocket zenburn-theme)))
 

@@ -8,7 +8,7 @@
 
 (load (expand-file-name "extensions/fei-note3.el" user-emacs-directory))
 (load (expand-file-name "extensions/random-note.el" user-emacs-directory))
-(load (expand-file-name "extensions/fei-mdispatch.el" user-emacs-directory))
+;; (load (expand-file-name "extensions/fei-mdispatch.el" user-emacs-directory))
 (load "/Users/zhaiyongfei/Sandbox/repos/emacs-winmgr/winmgr.el")
 
 
@@ -121,14 +121,27 @@
 ;;;;;;;;;;;;;;;; rimel ;;;;;;;;;;;;;;;;
 
 (setq default-input-method "rimel")
+(global-set-key (kbd "C-,") 'rimel-convert-string-at-point)
+(global-set-key (kbd "M-s C-,") 'toggle-input-method)
+
 (with-eval-after-load 'rimel
   ;; 可选：指定输入方案
   (setq rimel-schema "luna_pinyin_simp")
   ;; 可选：使用 prompt 展示候选（如果安装了 posframe,默认会使用 posframe）
   (setq rimel-show-candidate 'prompt)
+
+  (add-to-list 'rimel-keymap '("ESC" . "<escape>"))
   (add-to-list 'rimel-keymap '("C-h" . "C-h"))
   (add-to-list 'rimel-keymap '("M-b" . "C-b"))
-  (add-to-list 'rimel-keymap '("M-f" . "C-f")))
+  (add-to-list 'rimel-keymap '("M-f" . "C-f"))
+
+  ;; 推荐配置：代码区 + 字母后 + 大写字母
+  (setq rimel-disable-predicates
+	'(rimel-predicate-prog-in-code-p
+          rimel-predicate-after-alphabet-char-p
+          rimel-predicate-current-uppercase-letter-p))
+
+  )
 
 
 ;;;;;;;;;;;;;;;; 常用 ;;;;;;;;;;;;;;;;
@@ -204,6 +217,20 @@
   :config
   (add-hook 'sidebuf-mode-hook (lambda () (display-line-numbers-mode -1)))
   (global-set-key (kbd "M-s TAB") 'sidebuf-select-window)
+  (global-set-key (kbd "M-s M-s") 'sidebuf-select-window)
+
+  (define-key sidebuf-mode-map (kbd ",") 'fei/bs-sidebuf-switch)
+  (with-eval-after-load 'bs
+    (define-key bs-mode-map (kbd ",") 'fei/bs-sidebuf-switch))
+  (defun fei/bs-sidebuf-switch ()
+    (interactive)
+    (let ((win (get-buffer-window sidebuf--buffer-name)))
+      (if (eq win (selected-window)) ;这个条件判断为：当前有没有在 sidebuf 的 window 中，有则返回 t
+	  (progn (call-interactively 'sidebuf-close)
+		 (call-interactively 'bs-show))
+	(call-interactively 'bs-kill)
+	(call-interactively 'sidebuf-select-window))))
+  
   (define-key sidebuf-mode-map [mouse-1] 'fei/sidebuf-mouse-select)
   (defun fei/sidebuf-mouse-select (event)
     (interactive "e")
@@ -234,10 +261,12 @@
   (mouse-set-point event)
   (call-interactively 'browse-url-of-dired-file))
 
-(defun new-buffer ()
+(defun new-buffer (new-buffer)
   "refer to `evil-buffer-new'"
-  (interactive)
-  (pop-to-buffer (generate-new-buffer "*new*")))
+  (interactive "P")
+  (if new-buffer
+      (pop-to-buffer (generate-new-buffer "*new*"))
+    (pop-to-buffer "*new*")))
 
 (defun other-buffer-or-window ()
   (interactive)
@@ -273,7 +302,6 @@
 
 
 (global-set-key (kbd "C-;") 'occur-dwim)
-(global-set-key (kbd "C-'") 'jump-to-register)
 
 (defun occur-dwim ()
   "在光标处运行 `occur'，智能决定搜索什么。
@@ -319,6 +347,7 @@
   (global-set-key (kbd "M-s M-k") 'ee-rg)
   (global-set-key (kbd "M-s k") 'ee-rg))
 
+(global-set-key (kbd "M-r") 'recentf-open-files)
 (global-set-key (kbd "C-c j") 'recentf-open)
 (global-set-key (kbd "M-s M-b") 'searchbox-switch-to-buffer)
 (global-set-key (kbd "M-s M-g") 'searchbox-search)
@@ -430,20 +459,24 @@
   (define-key ibuffer-mode-map (kbd "M-p") nil))
 
 (global-set-key (kbd "M-t") 'toggle-truncate-lines)
-(global-set-key (kbd "M-s M-s") 'bs-show)
+
 (global-set-key (kbd "M-s g") 'magit)
 (global-set-key (kbd "M-s q") 'quit-window)
 
 (global-set-key (kbd "C-x C-k") 'kill-current-buffer)
 (global-set-key (kbd "C--") 'undo)	;like `pi'
 
+(global-set-key (kbd "M-s i") 'imenu-list-smart-toggle)
+
 ;; 鼠标快捷键 begin
 (global-set-key [C-down-mouse-1] nil)
 (global-set-key [C-mouse-1] 'searchbox-mouse-search)
 
-(global-set-key [M-down-mouse-1] 'sidebuf-toggle)
+(global-set-key [M-down-mouse-1] nil)
+(global-set-key [M-mouse-1] 'sidebuf-toggle)
 (global-set-key (kbd "<tab-line> M-<mouse-1>") 'sidebuf-toggle)
-(global-set-key [M-down-mouse-3] 'imenu-list-smart-toggle)
+(global-set-key [M-down-mouse-3] nil)
+(global-set-key [M-mouse-3] 'imenu-list-smart-toggle)
 (global-set-key (kbd "<tab-line> M-<mouse-3>") 'imenu-list-smart-toggle)
 
 (global-set-key (kbd "M-s <mouse-1>") 'recentf-open-files)

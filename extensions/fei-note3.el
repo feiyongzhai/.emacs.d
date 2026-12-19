@@ -105,8 +105,8 @@
   "专门用于每日笔记编辑的模式。 继承 `markdown-mode'"
   (setq-local line-spacing 2)  ; 增加行间距
   (setq-local scroll-margin 4) ; 滚动边距
-  (visual-line-mode 1)         ; 自动换行
-  (auto-fill-mode 1)
+  ;; (visual-line-mode 1)         ; 自动换行
+  ;; (auto-fill-mode 1)	       ; 自动按照设定最长行进行换行
   (local-set-key (kbd "M-N") #'markdown-outline-next)
   (local-set-key (kbd "M-P") #'markdown-outline-previous)
   (local-set-key (kbd "M-s M-n") #'my-new-topic)

@@ -45,9 +45,8 @@
   )
 
 
-
 (global-set-key (kbd "C-c o") 'egfx-browser-open)
-(global-set-key (kbd "M-s M-h") (lambda () (interactive) (egfx-browser-open)))
+(global-set-key (kbd "M-s M-h") 'egfx-browser-open)
 (global-set-key (kbd "M-s m") 'egaf-ncm)
 
 ;; bs-show: 增加一个只列出 egfx-browser 相关 buffer 的 configuration，

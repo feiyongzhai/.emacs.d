@@ -161,10 +161,12 @@
 (global-display-line-numbers-mode)
 ;; (add-hook 'prog-mode-hook 'display-line-numbers-mode)
 
-(setq duplicate-line-final-position 1)
-
 (global-set-key (kbd "C-c SPC") 'set-mark-command)
+
+(setq duplicate-line-final-position 1)
 (global-set-key (kbd "M-L") 'duplicate-dwim)
+
+(add-to-list 'auto-mode-alist '("\\.js\\'" . js2-mode)) ;自带的 `js-mode' 在只有一个大匿名函数的时候，直接没有 imenu 了
 
 ;; 搜索定位（延迟到首次 isearch 时才启用 pyim 中文搜索，避免拖慢启动）
 ;; (with-eval-after-load 'isearch
@@ -180,9 +182,13 @@
 
 
 ;; 快速导航
-(global-set-key (kbd "M-g M-w") 'iregister-point-or-text-to-register)
-(global-set-key (kbd "M-g 1") 'iregister-jump-to-next-marker)
-(global-set-key (kbd "M-g 2") 'iregister-latest-text)
+(global-set-key (kbd "M-SPC") 'set-mark-command)
+
+(global-set-key (kbd "M-s M-w") 'iregister-point-or-text-to-register)
+(global-set-key (kbd "M-s w") 'iregister-point-or-text-to-register)
+(global-set-key (kbd "M-s SPC") 'iregister-point-or-text-to-register)
+(global-set-key (kbd "M-s ,") 'iregister-jump-to-next-marker)
+(global-set-key (kbd "M-s .") 'iregister-latest-text)
 
 (use-package markdown-mode
   :config

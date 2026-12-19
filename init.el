@@ -23,6 +23,7 @@
 (setq display-time-default-load-average nil) ;不显示time后面的不明数字
 (display-time-mode)
 (blink-cursor-mode -1)
+(setq-default truncate-lines -1)
 
 (setq auto-revert-interval 0.5)		; 自动加载的时间
 (global-auto-revert-mode)		; 自动加载磁盘中的文件变化。

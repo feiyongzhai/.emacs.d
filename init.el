@@ -8,6 +8,7 @@
 
 (load (expand-file-name "extensions/fei-note3.el" user-emacs-directory))
 (load (expand-file-name "extensions/random-note.el" user-emacs-directory))
+(load (expand-file-name "extensions/fei-mdispatch.el" user-emacs-directory))
 (load "/Users/zhaiyongfei/Sandbox/repos/emacs-winmgr/winmgr.el")
 
 

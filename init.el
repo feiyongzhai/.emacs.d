@@ -21,9 +21,11 @@
 (select-frame-set-input-focus (selected-frame))
 (setq display-time-format " %H:%M %Y-%m-%d")
 (setq display-time-default-load-average nil) ;不显示time后面的不明数字
-(display-time-mode)
-(blink-cursor-mode -1)
 (setq-default truncate-lines -1)
+
+(display-time-mode)
+(doom-modeline-mode)
+(blink-cursor-mode -1)
 
 (setq auto-revert-interval 0.5)		; 自动加载的时间
 (global-auto-revert-mode)		; 自动加载磁盘中的文件变化。
@@ -55,7 +57,7 @@
 (require 'browse-url)
 
 ;; 1. 定义跳转处理器：提取书签中的 URL，并调用浏览器打开
-(defun my/bookmark-jump-browser (bookmark)
+(defun fei/bookmark-jump-browser (bookmark)
   "Jump to a web page bookmark using browse-url."
   (browse-url (bookmark-prop-get bookmark 'location)))
 
@@ -63,7 +65,7 @@
 (put 'my/bookmark-jump-browser 'bookmark-handler-type "Web")
 
 ;; 2. 定义一个交互式命令，用于手动添加网页书签
-(defun my/bookmark-set-url (url title)
+(defun fei/bookmark-set-url (url title)
   "Set a bookmark for URL with TITLE."
   (interactive "sURL: \nsTitle: ")
   (bookmark-store title `((location . ,url)
@@ -377,8 +379,6 @@
 
 
 ;;;;;;;;;;;; 区分终端和图形界面的配置 ;;;;;;;;;;;;
-(global-set-key (kbd "M-9") #'my/new-blog-post)
-
 (if (display-graphic-p)
     (global-set-key (kbd "C-c m") 'counsel-osx-app)
   ;; 终端环境生效的配置
@@ -392,9 +392,9 @@
 
 
 ;;;;;;;;;;;; 博客相关配置 ;;;;;;;;;;;;
-(global-set-key (kbd "M-9") #'my/new-blog-post)
+(global-set-key (kbd "M-9") #'fei/new-blog-post)
 
-(defun my/new-blog-post (title)
+(defun fei/new-blog-post (title)
   "用 TITLE 新建博客文章，文件夹名按当前时间自动生成，并打开生成的 index.md。"
   (interactive "s文章标题: ")
   (let* ((root "/Users/zhaiyongfei/Sandbox/repos/feiyongzhai.github.io/")
@@ -442,7 +442,9 @@
 (global-set-key [C-mouse-1] 'searchbox-mouse-search)
 
 (global-set-key [M-down-mouse-1] 'sidebuf-toggle)
+(global-set-key (kbd "<tab-line> M-<mouse-1>") 'sidebuf-toggle)
 (global-set-key [M-down-mouse-3] 'imenu-list-smart-toggle)
+(global-set-key (kbd "<tab-line> M-<mouse-3>") 'imenu-list-smart-toggle)
 
 (global-set-key (kbd "M-s <mouse-1>") 'recentf-open-files)
 (global-set-key (kbd "M-s <mouse-3>") 'kill-current-buffer)
@@ -471,11 +473,11 @@
  ;; If there is more than one, they won't work right.
  '(package-selected-packages
    '(amx atom-one-dark-theme autumn-light-theme avy company counsel
-	 counsel-chrome-bm counsel-osx-app dirvish google-translate
-	 goto-chg imenu-list iregister kkp lua-mode magit
-	 markdown-mode markdown-ts-appear nano-theme neotree posframe
-	 pyim pyim-basedict rimel sidebuf sis smex terminal-here
-	 websocket zenburn-theme)))
+	 counsel-chrome-bm counsel-osx-app dirvish doom-modeline
+	 google-translate goto-chg imenu-list iregister kkp lua-mode
+	 magit markdown-mode markdown-ts-appear nano-theme neotree
+	 posframe pyim pyim-basedict rimel sidebuf sis smex
+	 terminal-here websocket zenburn-theme)))
 
 (put 'narrow-to-region 'disabled nil)
 (custom-set-faces

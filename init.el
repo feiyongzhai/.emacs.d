@@ -187,7 +187,15 @@
 (use-package markdown-mode
   :config
   (define-key markdown-mode-map (kbd "M-N") #'markdown-outline-next)
-  (define-key markdown-mode-map (kbd "M-P") #'markdown-outline-previous))
+  (define-key markdown-mode-map (kbd "M-P") #'markdown-outline-previous)
+  (define-key markdown-mode-map (kbd "C-<return>") 'fei/markdown-insert-br)
+
+  (defun fei/markdown-insert-br ()
+    "在光标处插入 <br/>。"
+    (interactive)
+    (delete-horizontal-space t)
+    (insert "<br/>"))
+  )
 
 
 ;;;;;;;;;;;;;;;; Buffer Window 相关操作 ;;;;;;;;;;;;;;;;
@@ -507,10 +515,11 @@
  '(package-selected-packages
    '(amx atom-one-dark-theme autumn-light-theme avy company counsel
 	 counsel-chrome-bm counsel-osx-app dirvish doom-modeline
-	 google-translate goto-chg imenu-list iregister kkp lua-mode
-	 magit markdown-mode markdown-ts-appear nano-theme neotree
-	 posframe pyim pyim-basedict rimel sidebuf sis smex
-	 terminal-here websocket zenburn-theme)))
+	 eglot-typescript-preset google-translate goto-chg imenu-list
+	 iregister js2-mode kkp lua-mode magit markdown-mode
+	 markdown-ts-appear nano-theme neotree posframe pyim
+	 pyim-basedict rimel sidebuf sis smex terminal-here websocket
+	 zenburn-theme)))
 
 (put 'narrow-to-region 'disabled nil)
 (custom-set-faces

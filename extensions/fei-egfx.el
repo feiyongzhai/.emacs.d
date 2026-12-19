@@ -5,6 +5,8 @@
 ;; 仅登记 load-path，无加载开销
 (dolist (dir '("packages/egfx"
                "apps/egfx-browser"
+	       "apps/egaf-markdown"
+	       "apps/egaf-markdown/lisp"
                "packages/egaf/"
                "apps/egaf-ncm/"
                "apps/egaf-monitor/"
@@ -22,10 +24,28 @@
 (autoload 'egfx-arcade "egfx-arcade" nil t)
 (autoload 'egaf-ncm "egaf-ncm" nil t)
 (autoload 'egaf-monitor "egaf-monitor" nil t)
+(autoload 'egaf-markdown-preview-toggle "egaf-markdown" nil t)
+
+;; 自己整的 egaf-markdown
+(global-set-key (kbd "M-s M") 'egaf-markdown-preview-toggle)
 
 (with-eval-after-load 'egfx-browser
   (egfx-browser-browse-url-install)
-  (setq egfx-browser-chrome-layout 'minimal))
+  (setq egfx-browser-chrome-layout 'minimal)
+
+  ;; bugfix: 解决哔哩哔哩直播间网页没有礼物特效和弹幕的问题
+  (egfx-browser-userscript-add
+   "mediaDevices-polyfill" "*"
+   "(function(){try{if(!navigator.mediaDevices){Object.defineProperty(navigator,'mediaDevices',{value:{enumerateDevices:function(){return
+ Promise.resolve([]);},getUserMedia:function(){return Promise.reject(new DOMException('NotAllowedError','NotAllowedError'));},getDisplayMedia:function(){return Promise.reject(new
+ DOMException('NotAllowedError','NotAllowedError'));}},configurable:true,enumerable:true});}}catch(e){}})();"
+   'document-start)
+
+
+  )
+
+
+
 (global-set-key (kbd "C-c o") 'egfx-browser-open)
 (global-set-key (kbd "M-s M-h") (lambda () (interactive) (egfx-browser-open)))
 (global-set-key (kbd "M-s m") 'egaf-ncm)

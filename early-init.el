@@ -9,22 +9,34 @@
 (package-initialize)			; atom-one-dark 是第三方主题，需要先加载
 
 ;;; 根据时间自动加载主题
-(defvar my/theme-day   'atom-one-dark  "日间使用的主题")
-(defvar my/theme-night 'atom-one-dark  "夜间使用的主题")
+(defvar fei/theme-day   'modus-operandi-deuteranopia  "日间使用的主题")
+(defvar fei/theme-night 'atom-one-dark  "夜间使用的主题")
 
-(defun my/load-theme-by-time ()
+(defun fei/load-theme-by-time ()
   "根据当前时间加载日间或夜间主题。"
   (interactive)
   (let* ((hour    (string-to-number (format-time-string "%H")))
          (day-p   (and (>= hour 7) (< hour 19)))   ; 7:00–18:59 算白天
-         (theme   (if day-p my/theme-day my/theme-night)))
+         (theme   (if day-p fei/theme-day fei/theme-night)))
     ;; 先清掉当前所有主题，避免叠加
     (mapc #'disable-theme custom-enabled-themes)
     (load-theme theme t)
     (message "已加载主题: %s (%s)" theme (if day-p "日间" "夜间"))))
 
+(defun fei/theme-toggle ()
+  "在主题 A 和 B 之间切换。"
+  (interactive)
+  (if (memq fei/theme-day custom-enabled-themes)
+      (progn
+        (disable-theme fei/theme-day)
+        (load-theme fei/theme-night t))
+    (disable-theme fei/theme-night)
+    (load-theme fei/theme-day t))
+  (message "Current theme: %s" (car custom-enabled-themes)))
+
 ;; 启动时执行
-(my/load-theme-by-time)
+(fei/load-theme-by-time)
+(global-set-key (kbd "M-s t") 'fei/theme-toggle)
 
 ;; 在首个 frame 创建前设置默认字体，避免启动时先以默认小字体显示
 (set-face-attribute 'default nil

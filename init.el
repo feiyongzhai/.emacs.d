@@ -141,9 +141,12 @@
 (global-set-key (kbd "C-,") 'rimel-convert-string-at-point) ;用户心智上，这是一个补救的命令
 (global-set-key (kbd "M-s C-,") 'toggle-input-method)
 
-(defun fei/deactive-input-method ()
+(defun fei/commit-preedit-and-deactivate ()
+  "Insert the current rime raw input as-is and turn off the input method."
   (interactive)
-  (deactivate-input-method))
+  (let ((input (or (liberime-get-input) "")))
+    (deactivate-input-method)
+    (insert input)))
 
 (with-eval-after-load 'rimel
   ;; 可选：指定输入方案
@@ -162,7 +165,7 @@
   (setq rimel-keymap
 	(cons '("C-i" . fei/rimel-ui-switch)
 	      (remove '("<tab>" . "<tab>") rimel-keymap)))
-  (add-to-list 'rimel-keymap '("C-," . fei/deactive-input-method))
+  (add-to-list 'rimel-keymap '("C-," . fei/commit-preedit-and-deactivate))
   (add-to-list 'rimel-keymap '("ESC" . "<escape>"))
   (add-to-list 'rimel-keymap '("C-h" . "C-h"))
   (add-to-list 'rimel-keymap '("M-b" . "C-b"))

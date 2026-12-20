@@ -5,6 +5,7 @@
 (add-to-list 'package-archives '("melpa" . "http://mirrors.ustc.edu.cn/elpa/melpa/"))
 (add-to-list 'load-path (expand-file-name "extensions" user-emacs-directory))
 (add-to-list 'load-path (expand-file-name "extensions/eee.el/" user-emacs-directory))
+(add-to-list 'load-path (expand-file-name "extensions/rimel/" user-emacs-directory))
 
 (load (expand-file-name "extensions/fei-note3.el" user-emacs-directory))
 (load (expand-file-name "extensions/random-note.el" user-emacs-directory))
@@ -120,6 +121,8 @@
 
 ;;;;;;;;;;;;;;;; rimel ;;;;;;;;;;;;;;;;
 
+(require 'rimel)
+(require 'rimel-convert)
 (setq default-input-method "rimel")
 (global-set-key (kbd "C-,") 'rimel-convert-string-at-point)
 (global-set-key (kbd "M-s C-,") 'toggle-input-method)
@@ -127,19 +130,37 @@
 (with-eval-after-load 'rimel
   ;; 可选：指定输入方案
   (setq rimel-schema "luna_pinyin_simp")
-  ;; 可选：使用 prompt 展示候选（如果安装了 posframe,默认会使用 posframe）
-  (setq rimel-show-candidate 'prompt)
+  (setq rimel-show-candidate 'posframe)
+  (setq rimel-posframe-style 'horizontal)
+  (setq rimel-candidate-preedit-format "%s\n")
+  (setq rimel-candidate-show-preedit t)
+  (setq rimel-inline-preedit 'nil)
 
+  (global-set-key (kbd "C-i") 'fei/rimel-ui-switch)
+  (defun fei/rimel-ui-switch ()
+    (interactive)
+    (setq rimel-candidate-show-preedit (not rimel-candidate-show-preedit)))
+
+  (setq rimel-candidate-preedit-format "%s\n")
+  (setq rimel-candidate-show-preedit t)
+  (setq rimel-inline-preedit 'nil)
+
+  (setq rimel-keymap
+	(cons '("C-i" . fei/rimel-ui-switch)
+	      (remove '("<tab>" . "<tab>") rimel-keymap)))
   (add-to-list 'rimel-keymap '("ESC" . "<escape>"))
   (add-to-list 'rimel-keymap '("C-h" . "C-h"))
   (add-to-list 'rimel-keymap '("M-b" . "C-b"))
   (add-to-list 'rimel-keymap '("M-f" . "C-f"))
+  (add-to-list 'rimel-keymap '("C-<backspace>" . "C-<backspace>"))
+  (add-to-list 'rimel-keymap '("C-w" . "C-<backspace>"))
 
   ;; 推荐配置：代码区 + 字母后 + 大写字母
   (setq rimel-disable-predicates
 	'(rimel-predicate-prog-in-code-p
-          rimel-predicate-after-alphabet-char-p
-          rimel-predicate-current-uppercase-letter-p))
+          ;; rimel-predicate-after-alphabet-char-p
+          ;; rimel-predicate-current-uppercase-letter-p
+	  ))
 
   )
 
@@ -522,7 +543,7 @@
    '(amx atom-one-dark-theme autumn-light-theme avy company counsel
 	 counsel-chrome-bm counsel-osx-app dirvish doom-modeline
 	 eglot-typescript-preset google-translate goto-chg imenu-list
-	 iregister js2-mode kkp lua-mode magit markdown-mode
+	 iregister js2-mode kkp liberime lua-mode magit markdown-mode
 	 markdown-ts-appear nano-theme neotree posframe pyim
 	 pyim-basedict rimel sidebuf sis smex terminal-here websocket
 	 zenburn-theme)))

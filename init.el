@@ -121,8 +121,11 @@
 
 ;;;;;;;;;;;;;;;; rimel ;;;;;;;;;;;;;;;;
 
-(require 'rimel)
-(require 'rimel-convert)
+(autoload 'rimel-activate "rimel" nil nil)
+(autoload 'rimel-convert-string-at-point "rimel-convert" nil t)
+(register-input-method "rimel" "Chinese" #'rimel-activate
+                       (if (char-displayable-p 12563) (char-to-string 12563) "中")
+                       "Rimel - Rime input method via liberime")
 (setq default-input-method "rimel")
 (global-set-key (kbd "C-,") 'rimel-convert-string-at-point)
 (global-set-key (kbd "M-s C-,") 'toggle-input-method)
@@ -133,7 +136,7 @@
   (setq rimel-show-candidate 'posframe)
   (setq rimel-posframe-style 'horizontal)
   (setq rimel-candidate-preedit-format "%s\n")
-  (setq rimel-candidate-show-preedit t)
+  (setq rimel-candidate-show-preedit nil)
   (setq rimel-inline-preedit 'nil)
 
   (global-set-key (kbd "C-i") 'fei/rimel-ui-switch)
@@ -547,11 +550,11 @@
  '(package-selected-packages
    '(amx atom-one-dark-theme autumn-light-theme avy company counsel
 	 counsel-chrome-bm counsel-osx-app dirvish doom-modeline
-	 eglot-typescript-preset google-translate goto-chg imenu-list
-	 iregister js2-mode kkp liberime lua-mode magit markdown-mode
-	 markdown-ts-appear nano-theme neotree posframe pyim
-	 pyim-basedict rimel sidebuf sis smex terminal-here websocket
-	 zenburn-theme)))
+	 ef-themes eglot-typescript-preset google-translate goto-chg
+	 imenu-list iregister js2-mode kkp liberime lua-mode magit
+	 markdown-mode markdown-ts-appear nano-theme neotree posframe
+	 pyim pyim-basedict rimel sidebuf sis smex terminal-here
+	 websocket zenburn-theme)))
 
 (put 'narrow-to-region 'disabled nil)
 (custom-set-faces

@@ -23,6 +23,14 @@
     (load-theme theme t)
     (message "已加载主题: %s (%s)" theme (if day-p "日间" "夜间"))))
 
+(defun fei/load-ef-themes-by-time ()
+  (interactive)
+  (let* ((hour    (string-to-number (format-time-string "%H")))
+	 (day-p   (and (>= hour 7) (< hour 19)))) ; 7:00–18:59 算白天
+    (if day-p
+	(ef-themes-load-random-light)
+      (ef-themes-load-random-dark))))
+
 (defun fei/theme-toggle ()
   "在主题 A 和 B 之间切换。"
   (interactive)
@@ -35,8 +43,13 @@
   (message "Current theme: %s" (car custom-enabled-themes)))
 
 ;; 启动时执行
-(fei/load-theme-by-time)
-(global-set-key (kbd "M-s t") 'fei/theme-toggle)
+
+;; (fei/load-theme-by-time)
+;; (global-set-key (kbd "M-s t") 'fei/theme-toggle)
+
+(fei/load-ef-themes-by-time)
+(global-set-key (kbd "M-s t") 'fei/load-ef-themes-by-time)
+
 
 ;; 在首个 frame 创建前设置默认字体，避免启动时先以默认小字体显示
 (set-face-attribute 'default nil

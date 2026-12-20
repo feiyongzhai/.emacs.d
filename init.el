@@ -155,10 +155,6 @@
     (interactive)
     (setq rimel-candidate-show-preedit (not rimel-candidate-show-preedit)))
 
-  (setq rimel-candidate-preedit-format "%s\n")
-  (setq rimel-candidate-show-preedit t)
-  (setq rimel-inline-preedit 'nil)
-
   (setq rimel-keymap
 	(cons '("C-i" . fei/rimel-ui-switch)
 	      (remove '("<tab>" . "<tab>") rimel-keymap)))
@@ -257,6 +253,7 @@
 (global-set-key (kbd "s-l") 'new-buffer)
 (global-set-key (kbd "M-s M-i") 'ibuffer)
 (global-set-key (kbd "C-x C-b") 'bs-show)
+(global-set-key (kbd "M-s b") 'bs-show)
 ;; (global-set-key (kbd "C-x C-b") 'switch-to-buffer)
 ;; (global-set-key (kbd "C-x C-b") 'counsel-switch-buffer)
 

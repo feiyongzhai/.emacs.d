@@ -138,8 +138,12 @@
                        (if (char-displayable-p 12563) (char-to-string 12563) "中")
                        "Rimel - Rime input method via liberime")
 (setq default-input-method "rimel")
-(global-set-key (kbd "C-,") 'rimel-convert-string-at-point)
+(global-set-key (kbd "C-,") 'rimel-convert-string-at-point) ;用户心智上，这是一个补救的命令
 (global-set-key (kbd "M-s C-,") 'toggle-input-method)
+
+(defun fei/deactive-input-method ()
+  (interactive)
+  (deactivate-input-method))
 
 (with-eval-after-load 'rimel
   ;; 可选：指定输入方案
@@ -158,6 +162,7 @@
   (setq rimel-keymap
 	(cons '("C-i" . fei/rimel-ui-switch)
 	      (remove '("<tab>" . "<tab>") rimel-keymap)))
+  (add-to-list 'rimel-keymap '("C-," . fei/deactive-input-method))
   (add-to-list 'rimel-keymap '("ESC" . "<escape>"))
   (add-to-list 'rimel-keymap '("C-h" . "C-h"))
   (add-to-list 'rimel-keymap '("M-b" . "C-b"))

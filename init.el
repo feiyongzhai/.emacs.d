@@ -441,6 +441,10 @@
 		 (concat (or (buffer-file-name)
 			     default-directory))))
 
+(defun of ()
+  (interactive)
+  (start-process "finder" nil "open" default-directory))
+
 
 ;;;;;;;;;;;; 区分终端和图形界面的配置 ;;;;;;;;;;;;
 (if (display-graphic-p)
@@ -519,6 +523,7 @@
 ;; 鼠标快捷键 end
 
 (with-eval-after-load 'bs
+  (define-key bs-mode-map (kbd "C-k") 'bs-delete)
   (define-key bs-mode-map [mouse-1] 'fei/bs-mouse-select))
 
 (defun fei/bs-mouse-select (event)

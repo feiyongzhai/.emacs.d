@@ -41,7 +41,7 @@
 ;; 在首个 frame 创建前设置默认字体，避免启动时先以默认小字体显示
 (set-face-attribute 'default nil
                     :family "Menlo"
-                    :height 180
+                    :height 160
                     :weight 'regular
                     :slant 'normal
                     :width 'normal)

@@ -6,7 +6,7 @@
 (global-hl-line-mode)
 (setq-default cursor-type 'bar)
 
-(package-initialize)			; atom-one-dark 是第三方主题，需要先加载
+(package-activate-all)			; atom-one-dark 是第三方主题，需要先加载
 
 ;;; 根据时间自动加载主题
 (defvar fei/theme-day   'modus-operandi-deuteranopia  "日间使用的主题")

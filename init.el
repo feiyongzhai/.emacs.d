@@ -1,16 +1,14 @@
 ;; -*- lexical-binding: t; -*-
 
 
-(require 'package)
-(add-to-list 'package-archives '("melpa" . "http://mirrors.ustc.edu.cn/elpa/melpa/"))
+(with-eval-after-load 'package
+  (add-to-list 'package-archives '("melpa" . "http://mirrors.ustc.edu.cn/elpa/melpa/")))
 (add-to-list 'load-path (expand-file-name "extensions" user-emacs-directory))
 (add-to-list 'load-path (expand-file-name "extensions/eee.el/" user-emacs-directory))
 (add-to-list 'load-path (expand-file-name "extensions/rimel/" user-emacs-directory))
 
-(load (expand-file-name "extensions/fei-note3.el" user-emacs-directory))
-(load (expand-file-name "extensions/random-note.el" user-emacs-directory))
-;; (load (expand-file-name "extensions/fei-mdispatch.el" user-emacs-directory))
 (load "/Users/zhaiyongfei/Sandbox/repos/emacs-winmgr/winmgr.el")
+;; (load (expand-file-name "extensions/fei-mdispatch.el" user-emacs-directory))
 
 
 ;;;;;;;;;;;;;;;; 界面 UI ;;;;;;;;;;;;;;;;
@@ -24,8 +22,27 @@
 (setq display-time-default-load-average nil) ;不显示time后面的不明数字
 (setq-default truncate-lines -1)
 
-(display-time-mode)
-(doom-modeline-mode)
+(defun fei/load-deferred-config ()
+  "Handle non-critical UI/mode setup after startup."
+  (load (expand-file-name "extensions/fei-note3.el" user-emacs-directory))
+  (load (expand-file-name "extensions/random-note.el" user-emacs-directory))
+  (require 'bookmark)
+  (require 'zoxide)
+  (require 'searchbox)
+  (recentf-mode 1)
+  (zoxide-eshell-mode)
+  (require 'init-thing-edit)
+  (ivy-mode 1)
+  (doom-modeline-mode 1)
+  (display-time-mode 1)
+  (winner-mode 1)
+  (require 'dirvish)
+  (setq dirvish-use-header-line nil) ; header-line的显示不支持鼠标点击
+  (dirvish-override-dired-mode 1)
+  (dirvish-side-follow-mode 1)
+  (define-key dired-mode-map (kbd "C-i") 'dirvish-layout-switch))
+(run-with-idle-timer 0 nil #'fei/load-deferred-config)
+
 (blink-cursor-mode -1)
 
 (setq auto-revert-interval 0.5)		; 自动加载的时间
@@ -38,24 +55,17 @@
 ;; (setq create-lockfiles nil)		; 禁用lock文件，.#前缀，有用，避免同时编辑
 (setq ns-pop-up-frames nil)		; 强制使用复用当前frame打开新文件
 
-(use-package ivy
-  :config
-  (ivy-mode)
-
-  (require 'pyim-cregexp-utils)
+(autoload 'pyim-cregexp-ivy "pyim-cregexp-utils" nil nil)
+(with-eval-after-load 'ivy
   (setq ivy-re-builders-alist
 	'((t . pyim-cregexp-ivy)))
-
   ;; make swiper-isearch behave like isearch
   (setq ivy-height-alist '((swiper-isearch . 1)))
-
   (define-key ivy-minibuffer-map (kbd "<escape>") 'minibuffer-keyboard-quit))
 
 
 ;;;;;;;;;;;;;;;; Bookmarks ;;;;;;;;;;;;;;;;
 ;; bulit-in `bookmark' support web bookmarks
-(require 'bookmark)
-(require 'browse-url)
 
 ;; 1. 定义跳转处理器：提取书签中的 URL，并调用浏览器打开
 (defun fei/bookmark-jump-browser (bookmark)
@@ -73,8 +83,9 @@
                           (handler . my/bookmark-jump-browser))
                   nil))
 
-(global-set-key (kbd "M-`") 'list-bookmarks)
-(define-key bookmark-bmenu-mode-map [mouse-2] 'fei/bookmark-bmenu-this-window)
+(with-eval-after-load 'bookmark
+  (global-set-key (kbd "M-`") 'list-bookmarks)
+  (define-key bookmark-bmenu-mode-map [mouse-2] 'fei/bookmark-bmenu-this-window))
 
 (defun fei/bookmark-bmenu-this-window (event)
   (interactive "e")
@@ -175,8 +186,6 @@
 
 
 ;;;;;;;;;;;;;;;; 编辑相关 ;;;;;;;;;;;;;;;;
-(require 'init-thing-edit)
-
 (save-place-mode)
 (electric-pair-mode)
 (delete-selection-mode)			; 选中文本后输入会覆盖
@@ -215,6 +224,7 @@
 (global-set-key (kbd "M-s .") 'iregister-latest-text)
 
 (use-package markdown-mode
+  :defer t
   :config
   (define-key markdown-mode-map (kbd "M-N") #'markdown-outline-next)
   (define-key markdown-mode-map (kbd "M-P") #'markdown-outline-previous)
@@ -231,7 +241,6 @@
 ;;;;;;;;;;;;;;;; Buffer Window 相关操作 ;;;;;;;;;;;;;;;;
 (setq split-width-threshold nil)
 
-(winner-mode)
 (global-tab-line-mode)
 ;; (tab-bar-mode)
 ;; (tab-bar-history-mode)
@@ -278,21 +287,13 @@
 
 
 ;;;;;;;;;;;;;;;; Dired ;;;;;;;;;;;;;;;;
+(setq delete-by-moving-to-trash t)	; 删除 `dired' 文件进入回收站
+(global-set-key (kbd "M-g M-s") 'dirvish-side)
 
-(use-package dired
-  :config
-  (setq delete-by-moving-to-trash t)	; 删除 `dired' 文件进入回收站
+(with-eval-after-load 'dired
   (define-key dired-mode-map (kbd "b") 'dired-up-directory)
   (define-key dired-mode-map [mouse-3] 'fei/dired-mouse-find-file-externally)
   (define-key dired-mode-map [mouse-2] 'dired-mouse-find-file))
-
-(use-package dirvish
-  :config
-  (dirvish-override-dired-mode)
-  (dirvish-side-follow-mode)
-  (setq dirvish-use-header-line nil) ; header-line的显示不支持鼠标点击
-  (define-key dired-mode-map (kbd "C-i") 'dirvish-layout-switch)
-  (global-set-key (kbd "M-g M-s") 'dirvish-side))
 
 (defun fei/dired-mouse-find-file-externally (event)
   (interactive "e")
@@ -359,18 +360,11 @@
 
 
 ;;;;;;;;;;;; 快速启动应用、文件、文件夹、网页 ;;;;;;;;;;;;
-(require 'zoxide)
-(require 'searchbox)
 
-(recentf-mode)
-(zoxide-eshell-mode)
-
-(use-package counsel-chrome-bm
-  :config
-  (setq counsel-chrome-bm-file "~/Library/Application Support/Microsoft Edge/Default/Bookmarks")
-  (setq counsel-chrome-bm-default-action #'counsel-chrome-bm--open)
-  (global-set-key (kbd "C-c b") 'counsel-chrome-bm)
-  (global-set-key (kbd "s-G") 'counsel-chrome-bm))
+(setq counsel-chrome-bm-file "~/Library/Application Support/Microsoft Edge/Default/Bookmarks")
+(setq counsel-chrome-bm-default-action #'counsel-chrome-bm--open)
+(global-set-key (kbd "C-c b") 'counsel-chrome-bm)
+(global-set-key (kbd "s-G") 'counsel-chrome-bm)
 
 ;; (require 'eee)	; 非常喜欢的一个插件，有时间一定要研究研究具体的实现
 (use-package eee

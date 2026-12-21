@@ -245,6 +245,7 @@
 ;;;;;;;;;;;;;;;; Buffer Window 相关操作 ;;;;;;;;;;;;;;;;
 (setq split-width-threshold nil)
 
+(setq tab-line-tabs-function 'tab-line-tabs-fixed-window-buffers)
 (global-tab-line-mode)
 ;; (tab-bar-mode)
 ;; (tab-bar-history-mode)
@@ -259,6 +260,7 @@
 (global-set-key (kbd "M-s 2") 'split-window-below)
 (global-set-key (kbd "M-s 3") 'split-window-right)
 (global-set-key (kbd "s-l") 'new-buffer)
+(global-set-key (kbd "C-c n") 'new-buffer)
 (global-set-key (kbd "M-s M-i") 'ibuffer)
 (global-set-key (kbd "C-x C-b") 'bs-show)
 (global-set-key (kbd "M-s b") 'bs-show)
@@ -377,6 +379,7 @@
   (setq ee-terminal-command "ghostty")
   (global-set-key (kbd "s-y") 'ee-yazi)
   (global-set-key (kbd "C-M-y") 'ee-yazi)
+  (global-set-key (kbd "C-c y") 'ee-yazi)
   (global-set-key (kbd "s-r") 'ee-rg)
   (global-set-key (kbd "C-M-g") 'ee-rg)
   (global-set-key (kbd "M-s l") 'ee-line)
@@ -506,6 +509,7 @@
 
 (global-set-key (kbd "C-x C-k") 'kill-current-buffer)
 (global-set-key (kbd "C--") 'undo)	;like `pi'
+(global-set-key (kbd "C-=") 'undo-redo)	;like `pi'
 
 (global-set-key (kbd "M-s i") 'imenu-list-smart-toggle)
 
@@ -539,7 +543,9 @@
 
 
 ;; 实验性质 / 尝鲜 插件（autoload 延迟加载，用到时才加载）
-(load (expand-file-name "extensions/fei-egfx.el" user-emacs-directory))
+
+(when (display-graphic-p)
+  (load (expand-file-name "extensions/fei-egfx.el" user-emacs-directory)))
 
 (custom-set-variables
  ;; custom-set-variables was added by Custom.
@@ -562,3 +568,4 @@
  ;; Your init file should contain only one such instance.
  ;; If there is more than one, they won't work right.
  )
+

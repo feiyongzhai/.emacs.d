@@ -450,6 +450,15 @@
   (interactive)
   (start-process "finder" nil "open" default-directory))
 
+(defun oe ()
+  "Open the current file or directory in GUI Emacs at point."
+  (interactive)
+  (if-let* ((file (buffer-file-name)))
+      (start-process "emacs-gui" nil "open" "-na" "Emacs" "--args"
+                     (format "+%d:%d" (line-number-at-pos) (1+ (current-column)))
+                     file)
+    (start-process "emacs-gui" nil "open" "-na" "Emacs" default-directory)))
+
 
 ;;;;;;;;;;;; 区分终端和图形界面的配置 ;;;;;;;;;;;;
 (if (display-graphic-p)

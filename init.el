@@ -448,12 +448,12 @@
 (defun siyuan ()
   (interactive)
   (start-process "siyuan" nil "open" "-a" "siyuan"
-		 (concat (or (buffer-file-name)
-			     default-directory))))
+		 (or (buffer-file-name)
+		     (expand-file-name default-directory))))
 
 (defun of ()
   (interactive)
-  (start-process "finder" nil "open" default-directory))
+  (start-process "finder" nil "open" (expand-file-name default-directory)))
 
 (defun fei/gui-emacs-running-p ()
   "Return non-nil if a GUI Emacs application is running."
@@ -477,7 +477,7 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
       (if file
           (start-process "emacs-gui" nil "open" "-na" "Emacs" "--args"
                          position file)
-        (start-process "emacs-gui" nil "open" "-na" "Emacs" default-directory)))
+        (start-process "emacs-gui" nil "open" "-na" "Emacs" (expand-file-name default-directory))))
      (file
       (require 'server)
       (cond
@@ -492,7 +492,7 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
         (start-process "emacs-gui" nil "open" "-a" "Emacs" "--args"
                        position file))))
      (t
-      (start-process "emacs-gui" nil "open" "-a" "Emacs" default-directory)))))
+      (start-process "emacs-gui" nil "open" "-a" "Emacs" (expand-file-name default-directory))))))
 
 
 ;;;;;;;;;;;; 区分终端和图形界面的配置 ;;;;;;;;;;;;

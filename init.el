@@ -463,25 +463,36 @@
     (string-match-p "[0-9]" (buffer-string))))
 
 (defun oe ()
-  "Open the current file or directory in GUI Emacs at point."
+  "Open the current file or directory in GUI Emacs at point.
+In GUI Emacs, always start a new GUI Emacs instance.
+In TUI Emacs, reuse a running GUI Emacs when possible."
   (interactive)
-  (if-let* ((file (buffer-file-name)))
-      (let ((position (format "+%d:%d"
-                              (line-number-at-pos)
-                              (1+ (current-column)))))
-        (require 'server)
-        (cond
-         ((server-running-p "gui")
-          (start-process "emacs-gui" nil
-                         (or (executable-find "emacsclient")
-                             "/Applications/Emacs.app/Contents/MacOS/bin/emacsclient")
-                         "-n" "-s" "gui" position file))
-         ((fei/gui-emacs-running-p)
-          (start-process "emacs-gui" nil "open" "-a" "Emacs" file))
-         (t
-          (start-process "emacs-gui" nil "open" "-a" "Emacs" "--args"
-                         position file))))
-    (start-process "emacs-gui" nil "open" "-a" "Emacs" default-directory)))
+  (let* ((file (buffer-file-name))
+         (position (when file
+                     (format "+%d:%d"
+                             (line-number-at-pos)
+                             (1+ (current-column))))))
+    (cond
+     ((display-graphic-p)
+      (if file
+          (start-process "emacs-gui" nil "open" "-na" "Emacs" "--args"
+                         position file)
+        (start-process "emacs-gui" nil "open" "-na" "Emacs" default-directory)))
+     (file
+      (require 'server)
+      (cond
+       ((server-running-p "gui")
+        (start-process "emacs-gui" nil
+                       (or (executable-find "emacsclient")
+                           "/Applications/Emacs.app/Contents/MacOS/bin/emacsclient")
+                       "-n" "-s" "gui" position file))
+       ((fei/gui-emacs-running-p)
+        (start-process "emacs-gui" nil "open" "-a" "Emacs" file))
+       (t
+        (start-process "emacs-gui" nil "open" "-a" "Emacs" "--args"
+                       position file))))
+     (t
+      (start-process "emacs-gui" nil "open" "-a" "Emacs" default-directory)))))
 
 
 ;;;;;;;;;;;; 区分终端和图形界面的配置 ;;;;;;;;;;;;

@@ -73,14 +73,14 @@
   (browse-url (bookmark-prop-get bookmark 'location)))
 
 ;; 给这个处理器打上类型标签，方便在书签列表中识别
-(put 'my/bookmark-jump-browser 'bookmark-handler-type "Web")
+(put 'fei/bookmark-jump-browser 'bookmark-handler-type "Web")
 
 ;; 2. 定义一个交互式命令，用于手动添加网页书签
 (defun fei/bookmark-set-url (url title)
   "Set a bookmark for URL with TITLE."
   (interactive "sURL: \nsTitle: ")
   (bookmark-store title `((location . ,url)
-                          (handler . my/bookmark-jump-browser))
+                          (handler . fei/bookmark-jump-browser))
                   nil))
 
 (with-eval-after-load 'bookmark
@@ -457,7 +457,7 @@
       (start-process "emacs-gui" nil "open" "-na" "Emacs" "--args"
                      (format "+%d:%d" (line-number-at-pos) (1+ (current-column)))
                      file)
-    (start-process "emacs-gui" nil "open" "-na" "Emacs" default-directory)))
+    (start-process "emacs-gui" nil "open" "-na" "Emacs" "--args" default-directory)))
 
 
 ;;;;;;;;;;;; 区分终端和图形界面的配置 ;;;;;;;;;;;;
@@ -501,6 +501,8 @@
 
 
 ;; 实验性质的快捷键
+(global-set-key (kbd "M-g b") 'bookmark-jump)
+
 (global-set-key (kbd "M-n") 'tab-line-switch-to-next-tab) ;实测用下来不好用，考虑修改成别的按键
 (global-set-key (kbd "M-p") 'tab-line-switch-to-prev-tab) ;实测用下来不好用，考虑修改成别的按键
 (with-eval-after-load 'markdown-mode
@@ -518,7 +520,7 @@
 
 (global-set-key (kbd "C-x C-k") 'kill-current-buffer)
 (global-set-key (kbd "C--") 'undo)	;like `pi'
-(global-set-key (kbd "C-=") 'undo-redo)	;like `pi'
+(global-set-key (kbd "C-=") 'undo-redo)
 
 (global-set-key (kbd "M-s i") 'imenu-list-smart-toggle)
 

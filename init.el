@@ -116,8 +116,8 @@
 
    ;; 其他语言输入源："rime"、"sogou" 或其他
    ;; "im.rime.inputmethod.Squirrel.Rime"
-   "im.rime.inputmethod.Squirrel.Hans"
-   ;; "com.tencent.inputmethod.wetype.pinyin"
+   ;; "im.rime.inputmethod.Squirrel.Hans"
+   "com.tencent.inputmethod.wetype.pinyin"
    ;; "com.sogou.inputmethod.sogou.pinyin"
    ;; "com.apple.inputmethod.SCIM.ITABC"
    )

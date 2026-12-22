@@ -40,7 +40,12 @@
   (setq dirvish-use-header-line nil) ; header-line的显示不支持鼠标点击
   (dirvish-override-dired-mode 1)
   (dirvish-side-follow-mode 1)
-  (define-key dired-mode-map (kbd "C-i") 'dirvish-layout-switch))
+  (define-key dired-mode-map (kbd "C-i") 'dirvish-layout-switch)
+  (when (display-graphic-p)
+    (require 'server)
+    (unless (server-running-p "gui")
+      (setq server-name "gui")
+      (server-start))))
 (run-with-idle-timer 0 nil #'fei/load-deferred-config)
 
 (blink-cursor-mode -1)
@@ -450,14 +455,33 @@
   (interactive)
   (start-process "finder" nil "open" default-directory))
 
+(defun fei/gui-emacs-running-p ()
+  "Return non-nil if a GUI Emacs application is running."
+  (with-temp-buffer
+    (call-process "lsappinfo" nil t nil
+                  "info" "-only" "pid" "-app" "org.gnu.Emacs")
+    (string-match-p "[0-9]" (buffer-string))))
+
 (defun oe ()
   "Open the current file or directory in GUI Emacs at point."
   (interactive)
   (if-let* ((file (buffer-file-name)))
-      (start-process "emacs-gui" nil "open" "-na" "Emacs" "--args"
-                     (format "+%d:%d" (line-number-at-pos) (1+ (current-column)))
-                     file)
-    (start-process "emacs-gui" nil "open" "-na" "Emacs" "--args" default-directory)))
+      (let ((position (format "+%d:%d"
+                              (line-number-at-pos)
+                              (1+ (current-column)))))
+        (require 'server)
+        (cond
+         ((server-running-p "gui")
+          (start-process "emacs-gui" nil
+                         (or (executable-find "emacsclient")
+                             "/Applications/Emacs.app/Contents/MacOS/bin/emacsclient")
+                         "-n" "-s" "gui" position file))
+         ((fei/gui-emacs-running-p)
+          (start-process "emacs-gui" nil "open" "-a" "Emacs" file))
+         (t
+          (start-process "emacs-gui" nil "open" "-a" "Emacs" "--args"
+                         position file))))
+    (start-process "emacs-gui" nil "open" "-a" "Emacs" default-directory)))
 
 
 ;;;;;;;;;;;; 区分终端和图形界面的配置 ;;;;;;;;;;;;

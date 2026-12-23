@@ -4,7 +4,8 @@
 (tool-bar-mode -1)
 (scroll-bar-mode -1)
 (global-hl-line-mode)
-(setq-default cursor-type 'bar)
+;; (setq-default cursor-type 'bar)
+(setq-default cursor-type t)
 
 (package-activate-all)			; atom-one-dark 是第三方主题，需要先加载
 

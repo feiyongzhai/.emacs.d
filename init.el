@@ -266,7 +266,8 @@
 (global-set-key (kbd "M-s 3") 'split-window-right)
 (global-set-key (kbd "s-l") 'new-buffer)
 (global-set-key (kbd "C-c n") 'new-buffer)
-(global-set-key (kbd "M-s M-i") 'ibuffer)
+(setq ibuffer-sidebar-width 25)
+(global-set-key (kbd "M-s M-i") 'ibuffer-sidebar-jump-to-sidebar)
 (global-set-key (kbd "C-x C-b") 'bs-show)
 (global-set-key (kbd "M-s b") 'bs-show)
 ;; (global-set-key (kbd "C-x C-b") 'switch-to-buffer)
@@ -557,7 +558,7 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
 (global-set-key (kbd "C--") 'undo)	;like `pi'
 (global-set-key (kbd "C-=") 'undo-redo)
 
-(global-set-key (kbd "M-s i") 'imenu-list-smart-toggle)
+(global-set-key (kbd "M-s i") 'imenu-list-show)
 
 ;; 鼠标快捷键 begin
 (global-set-key [C-down-mouse-1] nil)
@@ -601,11 +602,11 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
  '(package-selected-packages
    '(amx atom-one-dark-theme autumn-light-theme avy company counsel
 	 counsel-chrome-bm counsel-osx-app dirvish doom-modeline
-	 ef-themes eglot-typescript-preset google-translate goto-chg
-	 imenu-list iregister js2-mode kkp liberime lua-mode magit
-	 markdown-mode markdown-ts-appear nano-theme neotree posframe
-	 pyim pyim-basedict rimel sidebuf sis smex terminal-here
-	 websocket zenburn-theme)))
+	 ef-themes eglot-typescript-preset ghostel google-translate
+	 goto-chg ibuffer-sidebar imenu-list iregister js2-mode kkp
+	 liberime lua-mode magit markdown-mode markdown-ts-appear
+	 nano-theme neotree posframe pyim pyim-basedict rimel sidebuf
+	 sis smex terminal-here websocket zenburn-theme)))
 
 (put 'narrow-to-region 'disabled nil)
 (custom-set-faces

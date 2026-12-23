@@ -635,3 +635,5 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
 (setq fei-sleep-reminder-repeat-interval 120) ; 两次弹窗之间至少隔 10 分钟
 
 (load (expand-file-name "extensions/fei-sleep-reminder.el" user-emacs-directory))
+
+(load (expand-file-name "extensions/fei-file-stats.el" user-emacs-directory))

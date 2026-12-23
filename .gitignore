@@ -43,6 +43,7 @@ network-security.data
 
 # ---- 个人数据 - 睡觉提醒计数 ----
 fei-sleep-reminder-record.eld
+fei-file-stats.eld
 
 # ---- 系统 ----
 .DS_Store

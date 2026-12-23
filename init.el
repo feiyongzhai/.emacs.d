@@ -22,6 +22,19 @@
 (setq display-time-default-load-average nil) ;不显示time后面的不明数字
 (setq-default truncate-lines -1)
 
+;; 在终端模式下清除默认背景色，透出 Ghostty 的透明背景
+(defun fei/clear-terminal-bg (&optional frame)
+  (let ((frame (or frame (selected-frame))))
+    (unless (display-graphic-p frame)
+      (set-face-background 'default "unspecified-bg" frame))))
+
+;; 启动后以及新建终端 frame（如 emacsclient -t）时自动生效
+(add-hook 'window-setup-hook #'fei/clear-terminal-bg)
+(add-hook 'after-make-frame-functions #'fei/clear-terminal-bg)
+(add-hook 'ef-themes-after-load-theme-hook #'fei/clear-terminal-bg)
+
+;; 笔记：MAC GUI 的 EMACS 的透明背景官方暂未支持，需要折腾
+
 (defun fei/load-deferred-config ()
   "Handle non-critical UI/mode setup after startup."
   (load (expand-file-name "extensions/fei-note3.el" user-emacs-directory))

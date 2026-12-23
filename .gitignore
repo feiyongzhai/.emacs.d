@@ -41,6 +41,9 @@ pyim/
 network-security.data
 .chatgpt-shell.el
 
+# ---- 个人数据 - 睡觉提醒计数 ----
+fei-sleep-reminder-record.eld
+
 # ---- 系统 ----
 .DS_Store
 /egaf-markdown/

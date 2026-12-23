@@ -615,3 +615,9 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
  ;; If there is more than one, they won't work right.
  )
 
+(setq fei-sleep-reminder-start "00:30")	; 从几点开始提醒（支持跨午夜，如 "23:00"）
+(setq fei-sleep-reminder-end   "05:00")	; 到几点后不再提醒
+(setq fei-sleep-reminder-check-interval 60) ; 每 5 分钟检查一次
+(setq fei-sleep-reminder-repeat-interval 120) ; 两次弹窗之间至少隔 10 分钟
+
+(load (expand-file-name "extensions/fei-sleep-reminder.el" user-emacs-directory))

@@ -48,3 +48,4 @@ fei-file-stats.eld
 # ---- 系统 ----
 .DS_Store
 /egaf-markdown/
+*.eld

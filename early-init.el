@@ -50,6 +50,8 @@
 
 (fei/load-ef-themes-by-time)
 (global-set-key (kbd "M-s t") 'fei/load-ef-themes-by-time)
+(global-set-key (kbd "M-t") 'ef-themes-rotate)
+(global-set-key (kbd "M-s M-t") 'ef-themes-rotate)
 
 
 ;; 在首个 frame 创建前设置默认字体，避免启动时先以默认小字体显示

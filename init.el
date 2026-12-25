@@ -17,6 +17,10 @@
 ;; (set-frame-size nil 115 63)
 ;; (frame-position)
 ;; (set-frame-position nil 930 379)
+
+;; 激活时 90% 不透明，未激活时 75% 不透明
+;; (set-frame-parameter nil 'alpha '(90 . 75))
+
 (select-frame-set-input-focus (selected-frame))
 (setq display-time-format " %H:%M %Y-%m-%d")
 (setq display-time-default-load-average nil) ;不显示time后面的不明数字
@@ -293,6 +297,8 @@
   (global-set-key (kbd "M-s M-s") 'sidebuf-select-window)
 
   (define-key sidebuf-mode-map (kbd ",") 'fei/bs-sidebuf-switch)
+  (define-key sidebuf-mode-map (kbd "SPC") 'sidebuf-select)
+
   (with-eval-after-load 'bs
     (define-key bs-mode-map (kbd ",") 'fei/bs-sidebuf-switch))
   (defun fei/bs-sidebuf-switch ()
@@ -318,6 +324,8 @@
 
 (with-eval-after-load 'dired
   (define-key dired-mode-map (kbd "b") 'dired-up-directory)
+  (define-key dired-mode-map (kbd "DEL") 'dired-up-directory)
+  (define-key dired-mode-map (kbd "SPC") 'dired-find-file)
   (define-key dired-mode-map [mouse-3] 'fei/dired-mouse-find-file-externally)
   (define-key dired-mode-map [mouse-2] 'dired-mouse-find-file))
 
@@ -562,7 +570,7 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
   (define-key ibuffer-mode-map (kbd "M-n") nil)
   (define-key ibuffer-mode-map (kbd "M-p") nil))
 
-(global-set-key (kbd "M-t") 'toggle-truncate-lines)
+(global-set-key (kbd "M-z") 'toggle-truncate-lines)
 
 (global-set-key (kbd "M-s g") 'magit)
 (global-set-key (kbd "M-s q") 'quit-window)
@@ -571,7 +579,12 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
 (global-set-key (kbd "C--") 'undo)	;like `pi'
 (global-set-key (kbd "C-=") 'undo-redo)
 
-(global-set-key (kbd "M-s i") 'imenu-list-show)
+(global-set-key (kbd "M-s i") 'imenu-list)
+(global-set-key (kbd "M-s M-a") 'bs-show)
+(global-set-key (kbd "M-s a") 'bs-show)
+(global-set-key (kbd "M-s d") 'dired-jump)
+(global-set-key (kbd "M-s M-d") 'dired-jump)
+
 
 ;; 鼠标快捷键 begin
 (global-set-key [C-down-mouse-1] nil)

@@ -599,11 +599,20 @@
   "显示久坐提醒前的选中 frame。")
 
 (defun fei-sedentary-reminder--bring-emacs-to-front ()
-  "GUI：把 Emacs 的 frame 提到最前面并取得焦点。"
+  "GUI：把 Emacs 的 frame 提到最前面并取得焦点。
+除 raise-frame / select-frame-set-input-focus 外，macOS 上再补两招：
+- 若窗口被最小化（iconified）先 `make-frame-visible'；
+- 用 `open -a Emacs' 让系统激活 App（处理隐藏 / 其他 Space 时
+  select-frame-set-input-focus 不生效的情况）。"
   (when (display-graphic-p)
     (let ((frame (selected-frame)))
+      (when (eq (frame-visible-p frame) 'icon)
+        (make-frame-visible frame))
       (raise-frame frame)
-      (select-frame-set-input-focus frame))))
+      (select-frame-set-input-focus frame)
+      (when (eq system-type 'darwin)
+        (ignore-errors
+          (call-process "open" nil 0 nil "-a" "Emacs"))))))
 
 (defun fei-sedentary-reminder--show-posframe ()
   "GUI：posframe 弹窗显示久坐提醒，并让弹窗获得输入焦点。"
@@ -822,6 +831,7 @@
 ;;   M-x fei-timer-stop     停止（记录当前阶段时长）
 ;;   M-x fei-timer-report   查看每天各阶段的累计时长
 ;;   M-x fei-timer-toggle   启动 / 停止（mode-line 上的 [开始计时]/[停止] 按钮）
+;;   M-x fei-timer-set-duration  设置当前阶段时长（也可在 mode-line 上右键时间）
 ;;
 ;; 到点提醒：message（`fei-timer-remind-message'，轻量）和弹窗
 ;;（`fei-timer-remind-popup'，加强版，复用久坐提醒那套弹窗）不互斥，可分别开关；
@@ -900,6 +910,13 @@
     map)
   "mode-line 上「开始 / 停止计时」按钮的 keymap。")
 
+(defvar fei-timer-mode-line-time-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map [mode-line mouse-3] #'fei-timer-set-duration)
+    (define-key map [mode-line down-mouse-3] #'ignore)
+    map)
+  "mode-line 上「时间」的 keymap（右键设置时长）。")
+
 ;;;;;;;;;;;;;;;; fei-timer：内部工具 ;;;;;;;;;;;;;;;;
 
 (defun fei-timer--profile (name)
@@ -928,6 +945,28 @@
     (if next-name
         (or (fei-timer--stage-index profile next-name) 0)
       (% (1+ idx) (length profile)))))
+
+(defun fei-timer--parse-duration (str)
+  "把用户输入解析成秒数。
+\"30\" → 30 分钟；\"30:00\" → 30 分 0 秒；\"1:30:00\" → 1 小时 30 分。
+空串或 nil 返回 nil（表示不限时）。"
+  (when (and (stringp str) (not (string-empty-p (string-trim str))))
+    (let* ((trimmed (string-trim str))
+           (parts (mapcar #'string-to-number (split-string trimmed ":"))))
+      (pcase (length parts)
+        (1 (* 60 (car parts)))
+        (2 (+ (* 60 (nth 0 parts)) (nth 1 parts)))
+        (3 (+ (* 3600 (nth 0 parts)) (* 60 (nth 1 parts)) (nth 2 parts)))
+        (_ (user-error "无法解析时长: %s" str))))))
+
+(defun fei-timer--read-duration ()
+  "读入新的时长字符串（默认填当前时长）。"
+  (let* ((stage (fei-timer--current-stage))
+         (dur (and stage (plist-get stage :duration)))
+         (init (and dur (fei-timer--format-seconds dur))))
+    (read-string (format "%s 时长（如 30 或 30:00，空=不限时）: "
+                         (and stage (plist-get stage :name)))
+                 init)))
 
 (defun fei-timer--format-seconds (secs)
   "把秒数格式化成 MM:SS / H:MM:SS。"
@@ -1052,6 +1091,33 @@
     (force-mode-line-update)
     (message "阶段计时器已停止")))
 
+(defun fei-timer-set-duration (seconds)
+  "设置当前阶段的时长 SECONDS（nil 表示不限时），并从头开始计时。
+交互式可用 \"30\"（分钟）或 \"30:00\"（分:秒）之类输入。"
+  (interactive (list (fei-timer--parse-duration (fei-timer--read-duration))))
+  (unless (and fei-timer--state (fei-timer--current-stage))
+    (user-error "阶段计时器未启动"))
+  (let* ((stage (fei-timer--current-stage))
+         (stage-name (plist-get stage :name))
+         (elapsed (max 0 (- (float-time) (plist-get fei-timer--state :start)))))
+    ;; 把刚过去的时间记到今天的统计里
+    (when (> elapsed 0)
+      (fei-timer--record stage-name elapsed))
+    ;; 改 profile 里这个阶段的 :duration（原地改）
+    (plist-put stage :duration seconds)
+    ;; 给了时长但阶段没有 :on-complete 时，默认到点提醒（弹窗）
+    (when (and seconds (null (plist-get stage :on-complete)))
+      (plist-put stage :on-complete 'remind))
+    ;; 从头开始计时
+    (setq fei-timer--state
+          (plist-put fei-timer--state :start (float-time)))
+    (setq fei-timer--state
+          (plist-put fei-timer--state :completed nil))
+    (fei-timer--ensure-tick)
+    (force-mode-line-update)
+    (message "已把「%s」时长设为 %s" stage-name
+             (if seconds (fei-timer--format-seconds seconds) "不限时"))))
+
 (defun fei-timer-toggle ()
   "启动 / 停止阶段计时器。
 未启动时用上次用过的 profile（没有则 `fei-timer-default-profile'）从头启动。"
@@ -1164,7 +1230,11 @@
                      'help-echo (format "mouse-1: 切换到「%s」"
                                         (and next-stage (plist-get next-stage :name))))
          " "
-         (propertize time-str 'face 'mode-line-emphasis)
+         (propertize time-str
+                     'face 'mode-line-emphasis
+                     'keymap fei-timer-mode-line-time-map
+                     'mouse-face 'mode-line-highlight
+                     'help-echo "mouse-3: 设置当前阶段时长")
          " "
          (fei-timer--toggle-button)))
     (concat " " (fei-timer--toggle-button))))

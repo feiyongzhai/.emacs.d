@@ -176,7 +176,7 @@
   (setq rimel-show-candidate 'posframe)
   (setq rimel-posframe-style 'horizontal)
   (setq rimel-candidate-preedit-format "%s\n")
-  (setq rimel-candidate-show-preedit nil)
+  (setq rimel-candidate-show-preedit t)	;t => 显示 preedit，nil => 不显示 preedit
   (setq rimel-inline-preedit 'nil)
 
   (global-set-key (kbd "C-i") 'fei/rimel-ui-switch)

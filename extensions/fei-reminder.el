@@ -832,6 +832,7 @@
 ;;   M-x fei-timer-report   查看每天各阶段的累计时长
 ;;   M-x fei-timer-toggle   启动 / 停止（mode-line 上的 [开始计时]/[停止] 按钮）
 ;;   M-x fei-timer-set-duration  设置当前阶段时长（也可在 mode-line 上右键时间）
+;;   M-x fei-timer-status   查看历史数据（tabulated-list：按天 / 按阶段 / 概览，v 切视图）
 ;;
 ;; 到点提醒：message（`fei-timer-remind-message'，轻量）和弹窗
 ;;（`fei-timer-remind-popup'，加强版，复用久坐提醒那套弹窗）不互斥，可分别开关；
@@ -1264,6 +1265,251 @@
         (goto-char (point-min)))
       (special-mode))
     (display-buffer buf)))
+
+(defun fei-timer--duration-to-seconds (str)
+  "把 `fei-timer--format-seconds' 的输出解析回秒数；\"-\" 或无效返回 -1。"
+  (if (and (stringp str) (string-match-p "\\`[0-9:]+\\'" str))
+      (let ((parts (mapcar #'string-to-number (split-string str ":"))))
+        (pcase (length parts)
+          (1 (car parts))
+          (2 (+ (* 60 (nth 0 parts)) (nth 1 parts)))
+          (3 (+ (* 3600 (nth 0 parts)) (* 60 (nth 1 parts)) (nth 2 parts)))
+          (_ -1)))
+    -1))
+
+(defun fei-timer--duration-sorter (column)
+  "返回按第 COLUMN 列时长升序比较的函数。"
+  (lambda (a b)
+    (< (fei-timer--duration-to-seconds (aref (cadr a) column))
+       (fei-timer--duration-to-seconds (aref (cadr b) column)))))
+
+(defun fei-timer--number-sorter (column)
+  "返回按第 COLUMN 列数值升序比较的函数。"
+  (lambda (a b)
+    (< (string-to-number (aref (cadr a) column))
+       (string-to-number (aref (cadr b) column)))))
+
+(defun fei-timer--all-stage-names ()
+  "所有记录里出现过的阶段名（去重）。"
+  (let (names)
+    (dolist (day fei-timer--records)
+      (dolist (cell (cdr day))
+        (unless (member (car cell) names)
+          (push (car cell) names))))
+    (nreverse names)))
+
+(defun fei-timer--day-total (day)
+  "DAY 记录的总秒数。"
+  (let ((sum 0))
+    (dolist (cell (cdr day) sum)
+      (setq sum (+ sum (cdr cell))))))
+
+(defun fei-timer--stage-total (stage-name)
+  "STAGE-NAME 的 (总秒数 有记录的天数)。"
+  (let ((total 0) (days 0))
+    (dolist (day fei-timer--records)
+      (let ((cell (assoc stage-name (cdr day))))
+        (when (and cell (> (cdr cell) 0))
+          (setq total (+ total (cdr cell)))
+          (setq days (1+ days)))))
+    (list total days)))
+
+(defun fei-timer--grand-total ()
+  "所有记录的总秒数。"
+  (let ((sum 0))
+    (dolist (day fei-timer--records sum)
+      (setq sum (+ sum (fei-timer--day-total day))))))
+
+;;;;;;;;;;;;;;;; fei-timer：status 界面（tabulated-list，风格同 emacs-usage-status） ;;;;;;;;;;;;;;;;
+
+(defvar fei-timer-status-buffer-name "*Fei Timer Status*"
+  "fei-timer-status 的 buffer 名。")
+
+(defvar-local fei-timer--status-view 'days
+  "当前视图，`days'、`stages' 或 `overview'。")
+
+(defvar fei-timer--status-overview-format
+  (vector
+   (list "指标" 24 t)
+   (list "值" 60 t))
+  "「概览」视图的 `tabulated-list-format'。")
+
+(defvar fei-timer--status-stages-format
+  (vector
+   (list "阶段" 16 t)
+   (list "总计" 12 (fei-timer--duration-sorter 1) :right-align t)
+   (list "天数" 8 (fei-timer--number-sorter 2) :right-align t)
+   (list "日均" 12 (fei-timer--duration-sorter 3) :right-align t)
+   (list "今日" 12 (fei-timer--duration-sorter 4) :right-align t))
+  "「按阶段」视图的 `tabulated-list-format'。")
+
+(defun fei-timer--status-days-format (stage-names)
+  "生成「按天」视图的 `tabulated-list-format'（列随阶段名动态变化）。"
+  (let ((cols (list (list "Date" 12 t)))
+        (i 1))
+    (dolist (name stage-names)
+      (push (list name 12 (fei-timer--duration-sorter i) :right-align t) cols)
+      (setq i (1+ i)))
+    (push (list "Total" 12 (fei-timer--duration-sorter i) :right-align t) cols)
+    (vconcat (nreverse cols))))
+
+(defun fei-timer--status-day-entries (stage-names)
+  "「按天」视图的 `tabulated-list-entries'。"
+  (let (entries)
+    (dolist (day fei-timer--records)
+      (let ((cells (list (car day))))
+        (dolist (name stage-names)
+          (let ((cell (assoc name (cdr day))))
+            (push (if cell (fei-timer--format-seconds (cdr cell)) "-")
+                  cells)))
+        (push (fei-timer--format-seconds (fei-timer--day-total day)) cells)
+        (push (list (car day) (vconcat (nreverse cells))) entries)))
+    entries))
+
+(defun fei-timer--status-stage-entries ()
+  "「按阶段」视图的 `tabulated-list-entries'。"
+  (let ((today-rec (assoc (format-time-string "%F") fei-timer--records))
+        entries)
+    (dolist (name (fei-timer--all-stage-names))
+      (let* ((st (fei-timer--stage-total name))
+             (total (nth 0 st))
+             (n (nth 1 st))
+             (tcell (and today-rec (assoc name (cdr today-rec)))))
+        (push (list name
+                    (vector name
+                            (fei-timer--format-seconds total)
+                            (number-to-string n)
+                            (if (> n 0)
+                                (fei-timer--format-seconds (/ total n))
+                              "-")
+                            (if tcell
+                                (fei-timer--format-seconds (cdr tcell))
+                              "-")))
+              entries)))
+    entries))
+
+(defun fei-timer--status-overview-entries ()
+  "「概览」视图的 `tabulated-list-entries'。"
+  (let* ((today (format-time-string "%F"))
+         (today-rec (assoc today fei-timer--records))
+         (grand (fei-timer--grand-total))
+         (all-days (length fei-timer--records))
+         (stage (and fei-timer--state (fei-timer--current-stage)))
+         (dur (and stage (plist-get stage :duration)))
+         (elapsed (and fei-timer--state
+                       (max 0 (- (float-time) (plist-get fei-timer--state :start)))))
+         (remain (and dur elapsed (- dur elapsed)))
+         (row (lambda (label value)
+                (list label (vector label value)))))
+    (list
+     (funcall row "当前状态"
+              (if stage
+                  (format "%s / %s"
+                          (plist-get fei-timer--state :profile)
+                          (plist-get stage :name))
+                "未启动"))
+     (funcall row "当前阶段已过"
+              (if elapsed (fei-timer--format-seconds elapsed) "-"))
+     (funcall row "当前阶段目标"
+              (cond (dur (fei-timer--format-seconds dur))
+                    (stage "不限时")
+                    (t "-")))
+     (funcall row "当前阶段剩余"
+              (if remain
+                  (if (>= remain 0)
+                      (fei-timer--format-seconds remain)
+                    (concat "+" (fei-timer--format-seconds (- remain))))
+                "-"))
+     (funcall row (format "今日统计 (%s)" today)
+              (if today-rec
+                  (fei-timer--format-seconds (fei-timer--day-total today-rec))
+                "-"))
+     (funcall row "累计总计" (fei-timer--format-seconds grand))
+     (funcall row "记录天数" (number-to-string all-days))
+     (funcall row "日均总计"
+              (if (> all-days 0)
+                  (fei-timer--format-seconds (/ grand all-days))
+                "-"))
+     (funcall row "数据文件" (abbreviate-file-name fei-timer-record-file)))))
+
+(defun fei-timer--status-summary-string ()
+  "返回 status buffer 模式行上的摘要字符串。"
+  (let* ((today-rec (assoc (format-time-string "%F") fei-timer--records))
+         (today-total (if today-rec (fei-timer--day-total today-rec) 0)))
+    (format " 今日 %s | 累计 %s | %d 天"
+            (fei-timer--format-seconds today-total)
+            (fei-timer--format-seconds (fei-timer--grand-total))
+            (length fei-timer--records))))
+
+(defun fei-timer--status-render ()
+  "根据当前视图刷新 `*Fei Timer Status*'。"
+  (let* ((stage-names (fei-timer--all-stage-names))
+         (inhibit-read-only t))
+    (pcase fei-timer--status-view
+      ('stages
+       (setq tabulated-list-format fei-timer--status-stages-format)
+       (setq tabulated-list-sort-key '("总计" . t))
+       (setq tabulated-list-entries (fei-timer--status-stage-entries)))
+      ('overview
+       (setq tabulated-list-format fei-timer--status-overview-format)
+       (setq tabulated-list-sort-key nil)
+       (setq tabulated-list-entries (fei-timer--status-overview-entries)))
+      (_
+       (setq fei-timer--status-view 'days)
+       (setq tabulated-list-format
+             (fei-timer--status-days-format stage-names))
+       (setq tabulated-list-sort-key '("Date" . t))
+       (setq tabulated-list-entries
+             (fei-timer--status-day-entries stage-names))))
+    (tabulated-list-init-header)
+    (tabulated-list-print t)
+    (when (null tabulated-list-entries)
+      (goto-char (point-max))
+      (insert (propertize
+               "暂无统计记录。启动计时器并完成阶段后会自动记录。\n"
+               'face 'shadow))))
+  (setq mode-line-process
+        (propertize (fei-timer--status-summary-string)
+                    'face 'mode-line-emphasis))
+  nil)
+
+(defun fei-timer--status-revert (&rest _)
+  "`tabulated-list-revert-hook' 的实现。"
+  (fei-timer--status-render))
+
+(defun fei-timer-status-toggle-view ()
+  "在按天、按阶段、概览三个视图之间循环切换。"
+  (interactive)
+  (setq fei-timer--status-view
+        (pcase fei-timer--status-view
+          ('days 'stages)
+          ('stages 'overview)
+          (_ 'days)))
+  (fei-timer--status-render))
+
+(defvar fei-timer-status-mode-map
+  (let ((map (make-sparse-keymap)))
+    (set-keymap-parent map tabulated-list-mode-map)
+    (define-key map (kbd "v") #'fei-timer-status-toggle-view)
+    map)
+  "`fei-timer-status-mode' 的按键映射。")
+
+(define-derived-mode fei-timer-status-mode tabulated-list-mode "FeiTimer"
+  "查看阶段计时器的历史数据。
+
+\\{fei-timer-status-mode-map}"
+  (setq tabulated-list-padding 2)
+  (add-hook 'tabulated-list-revert-hook #'fei-timer--status-revert nil t))
+
+(defun fei-timer-status ()
+  "显示阶段计时器的历史数据统计（按天 / 按阶段 / 概览）。"
+  (interactive)
+  (let ((buffer (get-buffer-create fei-timer-status-buffer-name)))
+    (with-current-buffer buffer
+      (unless (derived-mode-p 'fei-timer-status-mode)
+        (fei-timer-status-mode))
+      (fei-timer--status-render))
+    (pop-to-buffer buffer)))
 
 ;;; 加载即读取记录
 (fei-timer--load)

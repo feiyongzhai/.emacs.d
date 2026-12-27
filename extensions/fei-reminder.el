@@ -35,6 +35,9 @@
 ;; 手动测试：`M-x fei-sleep-reminder-show'
 ;; 开关定时器：`fei-sleep-reminder-start' / `fei-sleep-reminder-stop'
 ;;
+;; mode-line 上会显示 `[睡觉 00:30]'，右键（mouse-3）可设置几点开始提醒
+;;（`fei-sleep-reminder-set-start'）。
+;;
 ;; ── 久坐提醒（fei-sedentary-reminder）────────────────────────────────
 ;;
 ;; 「站起来活动」弹窗（GUI posframe / TUI 全屏 buffer）：
@@ -413,6 +416,62 @@
   (when (timerp fei-sleep-reminder--timer)
     (cancel-timer fei-sleep-reminder--timer)
     (setq fei-sleep-reminder--timer nil)))
+
+;;;;;;;;;;;;;;;; 睡觉提醒：mode-line 显示与设置 ;;;;;;;;;;;;;;;;
+
+(defvar fei-sleep-reminder-mode-line-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map [mode-line mouse-3] #'fei-sleep-reminder-set-start)
+    (define-key map [mode-line down-mouse-3] #'ignore)
+    map)
+  "mode-line 上「睡觉提醒时间」的 keymap（右键设置起始时间）。")
+
+(defun fei-sleep-reminder--normalize-hhmm (str)
+  "把用户输入规范成 \"HH:MM\"（24 小时制）；非法则 `user-error'。
+支持 \"23:30\"、\"23:30\"、\"9\"（= 09:00）、\"2330\" 等写法。"
+  (let* ((s (string-trim (replace-regexp-in-string "：" ":" (or str ""))))
+         (hm (and (string-match "\\`\\([0-9]\\{1,2\\}\\):\\([0-9]\\{1,2\\}\\)\\'" s)
+                  (cons (string-to-number (match-string 1 s))
+                        (string-to-number (match-string 2 s)))))
+         (num (and (null hm)
+                   (string-match "\\`\\([0-9]\\{1,4\\}\\)\\'" s)
+                   (string-to-number (match-string 1 s)))))
+    (cond
+     (hm (unless (and (<= 0 (car hm) 23) (<= 0 (cdr hm) 59))
+           (user-error "时间格式不对（示例：23:30）: %s" str)))
+     (num (let ((h (if (>= num 100) (/ num 100) num))
+                (m (if (>= num 100) (% num 100) 0)))
+            (unless (and (<= 0 h 23) (<= 0 m 59))
+              (user-error "时间格式不对（示例：23:30）: %s" str))
+            (setq hm (cons h m))))
+     (t (user-error "时间格式不对（示例：23:30）: %s" str)))
+    (format "%02d:%02d" (car hm) (cdr hm))))
+
+(defun fei-sleep-reminder-set-start (hhmm)
+  "设置睡觉提醒的开始时间 HHMM（24 小时制；如 \"23:30\"）。
+也会刷新 mode-line 上的显示。"
+  (interactive
+   (list (fei-sleep-reminder--normalize-hhmm
+          (read-string (format "睡觉提醒开始时间（当前 %s）: "
+                               fei-sleep-reminder-start)
+                       fei-sleep-reminder-start))))
+  (setq fei-sleep-reminder-start (fei-sleep-reminder--normalize-hhmm hhmm))
+  (force-mode-line-update)
+  (message "睡觉提醒开始时间设为 %s（%s 后停止提醒）"
+           fei-sleep-reminder-start fei-sleep-reminder-end))
+
+(defun fei-sleep-reminder-mode-line-string ()
+  "mode-line 上显示睡觉提醒时间，例如 [睡觉 00:30]。"
+  (propertize (format "[睡觉 %s]" fei-sleep-reminder-start)
+              'keymap fei-sleep-reminder-mode-line-map
+              'mouse-face 'mode-line-highlight
+              'help-echo (format "mouse-3: 设置睡觉提醒开始时间（当前 %s，%s 后停止提醒）"
+                                 fei-sleep-reminder-start fei-sleep-reminder-end)))
+
+(unless (member '(:eval (fei-sleep-reminder-mode-line-string)) global-mode-string)
+  (setq global-mode-string
+        (append global-mode-string
+                '((:eval (fei-sleep-reminder-mode-line-string))))))
 
 ;;; 加载即启动
 (fei-sleep-reminder-start)

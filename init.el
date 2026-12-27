@@ -172,7 +172,7 @@
 
 (with-eval-after-load 'rimel
   ;; 可选：指定输入方案
-  (setq rimel-schema "luna_pinyin_simp")
+  (setq rimel-schema "rime_ice")
   (setq rimel-show-candidate 'posframe)
   (setq rimel-posframe-style 'horizontal)
   (setq rimel-candidate-preedit-format "%s\n")

@@ -25,6 +25,19 @@
 ;;
 ;; 手动测试：`M-x fei-sleep-reminder-show'
 ;; 开关定时器：`fei-sleep-reminder-start' / `fei-sleep-reminder-stop'
+;;
+;; ── 久坐提醒（fei-sedentary-reminder）────────────────────────────────
+;;
+;; 每 `fei-sedentary-reminder-interval'（默认 25 分钟）弹一次「站起来活动」提醒：
+;;   - GUI：弹之前先把 Emacs 带到最前面（后台也能被唤醒），然后 posframe 弹窗
+;;   - TUI：全屏 buffer 弹窗
+;;   - 回答：`y'/SPC/RET = 遵守（站起来了）、`n' = 未遵守；鼠标点击对应按钮也可。
+;;     超时未回答 → 记为未遵守。
+;;   - 记录：每次回答记一条 (时间 . 遵守/未遵守) 到
+;;     `fei-sedentary-reminder-record-file'，弹窗里显示累计次数。
+;;   - 手动触发：`M-x fei-sedentary-reminder-show'
+;;   - 开关：`fei-sedentary-reminder-start' / `fei-sedentary-reminder-stop'
+;;   - 查看记录：`M-x fei-sedentary-reminder-report'
 
 ;;; Code:
 
@@ -389,6 +402,381 @@
 
 ;;; 加载即启动
 (fei-sleep-reminder-start)
+
+
+;;;;;;;;;;;;;;;; 久坐提醒 ;;;;;;;;;;;;;;;;
+
+(defgroup fei-sedentary-reminder nil
+  "久坐提醒（该站起来活动了）。"
+  :group 'convenience)
+
+(defcustom fei-sedentary-reminder-interval 1500
+  "久坐提醒的间隔（秒），默认 25 分钟。"
+  :type 'integer
+  :group 'fei-sedentary-reminder)
+
+(defcustom fei-sedentary-reminder-timeout 60
+  "弹窗等待回答的秒数，超时记为「未遵守」。"
+  :type 'integer
+  :group 'fei-sedentary-reminder)
+
+(defcustom fei-sedentary-reminder-title "站起来活动！"
+  "久坐提醒的标题。"
+  :type 'string
+  :group 'fei-sedentary-reminder)
+
+(defcustom fei-sedentary-reminder-message "久坐一段时间了，起来走一走吧"
+  "久坐提醒的正文。"
+  :type 'string
+  :group 'fei-sedentary-reminder)
+
+(defcustom fei-sedentary-reminder-record-file
+  (expand-file-name "fei-sedentary-reminder-record.eld" user-emacs-directory)
+  "久坐提醒记录的存储文件。"
+  :type 'file
+  :group 'fei-sedentary-reminder)
+
+;;;;;;;;;;;;;;;; 久坐提醒 faces ;;;;;;;;;;;;;;;;
+
+(defface fei-sedentary-reminder-title-face
+  '((t :height 3.0 :weight semi-bold :foreground "#1b5e20" :background "#e8f5e9"))
+  "久坐提醒标题 face。"
+  :group 'fei-sedentary-reminder)
+
+(defface fei-sedentary-reminder-message-face
+  '((t :height 1.8 :weight semi-bold :foreground "#37474f" :background "#e8f5e9"))
+  "久坐提醒正文 face。"
+  :group 'fei-sedentary-reminder)
+
+(defface fei-sedentary-reminder-counts-face
+  '((t :weight semi-bold :foreground "#5d4037" :background "#e8f5e9"))
+  "久坐提醒累计次数 face。"
+  :group 'fei-sedentary-reminder)
+
+(defface fei-sedentary-reminder-button-face
+  '((t :weight semi-bold :foreground "#ffffff" :background "#2e7d32"))
+  "久坐提醒按钮 face。"
+  :group 'fei-sedentary-reminder)
+
+;;;;;;;;;;;;;;;; 久坐提醒记录 ;;;;;;;;;;;;;;;;
+
+(defvar fei-sedentary-reminder--records nil
+  "记录列表：((TIME-STRING . obeyed|failed) ...)，最新的在前。")
+
+(defun fei-sedentary-reminder--load ()
+  "从 `fei-sedentary-reminder-record-file' 读取记录。"
+  (when (file-readable-p fei-sedentary-reminder-record-file)
+    (condition-case nil
+        (with-temp-buffer
+          (insert-file-contents fei-sedentary-reminder-record-file)
+          (let ((data (read (current-buffer))))
+            (when (listp data)
+              (setq fei-sedentary-reminder--records data))))
+      (error nil))))
+
+(defun fei-sedentary-reminder--save ()
+  "保存久坐提醒记录。"
+  (let ((dir (file-name-directory fei-sedentary-reminder-record-file)))
+    (when (and dir (not (file-directory-p dir)))
+      (make-directory dir t)))
+  (with-temp-file fei-sedentary-reminder-record-file
+    (prin1 fei-sedentary-reminder--records (current-buffer))))
+
+(defun fei-sedentary-reminder-counts ()
+  "返回 (OBEYED . FAILED) 次数。"
+  (let ((obeyed 0) (failed 0))
+    (dolist (rec fei-sedentary-reminder--records (cons obeyed failed))
+      (if (eq (cdr rec) 'obeyed)
+          (setq obeyed (1+ obeyed))
+        (setq failed (1+ failed))))))
+
+(defun fei-sedentary-reminder--counts-text ()
+  "返回「遵守 X 次 · 未遵守 Y 次」。"
+  (let ((c (fei-sedentary-reminder-counts)))
+    (format "遵守 %d 次 · 未遵守 %d 次" (car c) (cdr c))))
+
+(defun fei-sedentary-reminder--record (result)
+  "记录一次回答。RESULT 为 obeyed 或 failed。"
+  (push (cons (format-time-string "%Y-%m-%d %H:%M:%S") result)
+        fei-sedentary-reminder--records)
+  (fei-sedentary-reminder--save)
+  (message "已记录：%s（%s）"
+           (if (eq result 'obeyed) "遵守" "未遵守")
+           (fei-sedentary-reminder--counts-text)))
+
+;;;;;;;;;;;;;;;; 久坐提醒：弹窗交互 ;;;;;;;;;;;;;;;;
+
+(defconst fei-sedentary-reminder-buffer-name " *fei-sedentary-reminder*")
+
+(defvar fei-sedentary-reminder-keymap
+  (let ((map (make-sparse-keymap)))
+    (define-key map (kbd "y") #'fei-sedentary-reminder-obey)
+    (define-key map (kbd "SPC") #'fei-sedentary-reminder-obey)
+    (define-key map (kbd "RET") #'fei-sedentary-reminder-obey)
+    (define-key map (kbd "n") #'fei-sedentary-reminder-fail)
+    map)
+  "久坐提醒弹窗的 keymap。")
+
+(defvar fei-sedentary-reminder--obey-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map [mouse-1] #'fei-sedentary-reminder-obey)
+    (define-key map [mouse-3] #'fei-sedentary-reminder-obey)
+    map)
+  "「站起来了」按钮的 keymap。")
+
+(defvar fei-sedentary-reminder--fail-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map [mouse-1] #'fei-sedentary-reminder-fail)
+    (define-key map [mouse-3] #'fei-sedentary-reminder-fail)
+    map)
+  "「还没」按钮的 keymap。")
+
+(defun fei-sedentary-reminder--buttons-string ()
+  "返回带鼠标 keymap 的按钮行。"
+  (concat
+   (propertize " [ 站起来了 ] " 'face 'fei-sedentary-reminder-button-face
+               'keymap fei-sedentary-reminder--obey-map
+               'mouse-face 'highlight)
+   "   "
+   (propertize " [ 还没 ] " 'face 'fei-sedentary-reminder-button-face
+               'keymap fei-sedentary-reminder--fail-map
+               'mouse-face 'highlight)))
+
+;;;;;;;;;;;;;;;; 久坐提醒：GUI posframe ;;;;;;;;;;;;;;;;
+
+(defun fei-sedentary-reminder--center (line width scale)
+  "把 LINE 按 WIDTH 居中（SCALE 是 face 高度放大倍数，影响显示宽度）。"
+  (let* ((cols (* scale (string-width (substring-no-properties line))))
+         (pad (max 0 (round (- (/ width 2.0) (/ cols 2.0))))))
+    (concat (make-string pad ?\s) line)))
+
+(defun fei-sedentary-reminder--posframe-string (width height)
+  "生成久坐提醒 posframe 的文字。"
+  (let* ((title (propertize fei-sedentary-reminder-title
+                            'face 'fei-sedentary-reminder-title-face))
+         (message (propertize fei-sedentary-reminder-message
+                              'face 'fei-sedentary-reminder-message-face))
+         (buttons (fei-sedentary-reminder--buttons-string))
+         (counts (propertize (fei-sedentary-reminder--counts-text)
+                             'face 'fei-sedentary-reminder-counts-face))
+         ;; 3 + 1 + 2 + 1 + 2 = 9 行左右
+         (top-pad (max 0 (/ (- height 9) 2))))
+    (concat
+     (make-string top-pad ?\n)
+     (fei-sedentary-reminder--center title width 3.0)
+     "\n\n"
+     (fei-sedentary-reminder--center message width 1.8)
+     "\n\n"
+     (fei-sedentary-reminder--center buttons width 1.0)
+     "\n"
+     (fei-sedentary-reminder--center counts width 1.0))))
+
+(defvar fei-sedentary-reminder--parent-frame nil
+  "显示久坐提醒前的选中 frame。")
+
+(defun fei-sedentary-reminder--bring-emacs-to-front ()
+  "GUI：把 Emacs 的 frame 提到最前面并取得焦点。"
+  (when (display-graphic-p)
+    (let ((frame (selected-frame)))
+      (raise-frame frame)
+      (select-frame-set-input-focus frame))))
+
+(defun fei-sedentary-reminder--show-posframe ()
+  "GUI：posframe 弹窗显示久坐提醒，并让弹窗获得输入焦点。"
+  (let* ((frame (selected-frame))
+         (width (max 50 (round (* (frame-width frame) fei-sleep-reminder-posframe-scale))))
+         (height (max 14 (round (* (frame-height frame) fei-sleep-reminder-posframe-scale))))
+         (string (fei-sedentary-reminder--posframe-string width height)))
+    (setq fei-sedentary-reminder--parent-frame frame)
+    (posframe-show fei-sedentary-reminder-buffer-name
+                   :string string
+                   :poshandler #'posframe-poshandler-frame-center
+                   :width width
+                   :height height
+                   :accept-focus t
+                   :background-color "#e8f5e9"
+                   :foreground-color "#37474f"
+                   :internal-border-width 6
+                   :internal-border-color "#43a047")
+    (with-current-buffer fei-sedentary-reminder-buffer-name
+      (use-local-map fei-sedentary-reminder-keymap))
+    ;; 让弹窗获得键盘输入焦点，便于直接按 y / n
+    (let ((pf (with-current-buffer fei-sedentary-reminder-buffer-name
+                (bound-and-true-p posframe--frame))))
+      (when (framep pf)
+        (select-frame-set-input-focus pf)))))
+
+;;;;;;;;;;;;;;;; 久坐提醒：TUI 全屏 buffer ;;;;;;;;;;;;;;;;
+
+(define-derived-mode fei-sedentary-reminder-mode special-mode "SedentaryReminder"
+  "久坐提醒 buffer 的 major mode。"
+  (setq-local cursor-type nil)
+  (setq-local truncate-lines t)
+  (setq-local mode-line-format nil)
+  (local-set-key (kbd "y") #'fei-sedentary-reminder-obey)
+  (local-set-key (kbd "SPC") #'fei-sedentary-reminder-obey)
+  (local-set-key (kbd "RET") #'fei-sedentary-reminder-obey)
+  (local-set-key (kbd "n") #'fei-sedentary-reminder-fail))
+
+(defvar fei-sedentary-reminder--saved-window-config nil
+  "TUI 显示久坐提醒前的窗口布局。")
+
+(defun fei-sedentary-reminder--tui-line (text face width)
+  "生成 TUI 一行：TEXT 居中 + face。"
+  (let ((pad (max 0 (/ (- width (string-width text)) 2))))
+    (concat (make-string pad ?\s)
+            (propertize text 'face face)
+            "\n")))
+
+(defun fei-sedentary-reminder--fill-tui ()
+  "把久坐提醒内容按当前窗口尺寸填入 buffer。"
+  (let* ((win (selected-window))
+         (height (window-body-height win))
+         (width (window-body-width win))
+         (pad (max 0 (/ (- height 8) 2))))
+    (let ((inhibit-read-only t))
+      (erase-buffer)
+      (insert (make-string pad ?\n))
+      (insert (fei-sedentary-reminder--tui-line fei-sedentary-reminder-title
+                                                'fei-sedentary-reminder-title-face width))
+      (insert "\n")
+      (insert (fei-sedentary-reminder--tui-line fei-sedentary-reminder-message
+                                                'fei-sedentary-reminder-message-face width))
+      (insert "\n")
+      (insert (fei-sedentary-reminder--tui-line
+               "[y] 站起来了    [n] 还没"
+               'fei-sedentary-reminder-button-face width))
+      (insert (fei-sedentary-reminder--tui-line (fei-sedentary-reminder--counts-text)
+                                                'fei-sedentary-reminder-counts-face width))
+      (insert (make-string pad ?\n))
+      (goto-char (point-min)))))
+
+(defun fei-sedentary-reminder--show-tui ()
+  "TUI 显示：保存窗口布局后切到全屏提醒 buffer。"
+  (let ((buf (get-buffer-create fei-sedentary-reminder-buffer-name)))
+    (setq fei-sedentary-reminder--saved-window-config (current-window-configuration))
+    (with-current-buffer buf
+      (fei-sedentary-reminder-mode))
+    (delete-other-windows)
+    (switch-to-buffer buf)
+    (fei-sedentary-reminder--fill-tui)))
+
+;;;;;;;;;;;;;;;; 久坐提醒：显示 / 隐藏 / 回答 ;;;;;;;;;;;;;;;;
+
+(defvar fei-sedentary-reminder--showing nil
+  "当前是否有久坐提醒在显示。")
+
+(defvar fei-sedentary-reminder--pending-timer nil
+  "等待回答的超时计时器。")
+
+(defun fei-sedentary-reminder--hide ()
+  "隐藏久坐提醒。"
+  (if (and (display-graphic-p) (fboundp 'posframe-hide))
+      (let* ((pf (when (get-buffer fei-sedentary-reminder-buffer-name)
+                   (with-current-buffer fei-sedentary-reminder-buffer-name
+                     (bound-and-true-p posframe--frame))))
+             (parent fei-sedentary-reminder--parent-frame)
+             (focused-p (and (framep pf) (eq (selected-frame) pf))))
+        (posframe-hide fei-sedentary-reminder-buffer-name)
+        (when (and focused-p (frame-live-p parent))
+          (select-frame-set-input-focus parent))
+        (setq fei-sedentary-reminder--parent-frame nil))
+    ;; TUI：恢复显示前的窗口布局
+    (when (window-configuration-p fei-sedentary-reminder--saved-window-config)
+      (let ((config fei-sedentary-reminder--saved-window-config))
+        (setq fei-sedentary-reminder--saved-window-config nil)
+        (set-window-configuration config)))))
+
+(defun fei-sedentary-reminder--answer (result)
+  "回答久坐提醒：RESULT 为 obeyed / failed，记录后关闭并重新计时。"
+  (when fei-sedentary-reminder--showing
+    (setq fei-sedentary-reminder--showing nil)
+    (when (timerp fei-sedentary-reminder--pending-timer)
+      (cancel-timer fei-sedentary-reminder--pending-timer)
+      (setq fei-sedentary-reminder--pending-timer nil))
+    (fei-sedentary-reminder--record result)
+    (fei-sedentary-reminder--hide)
+    (fei-sedentary-reminder--restart-timer)))
+
+(defun fei-sedentary-reminder-obey ()
+  "回答：站起来了（遵守）。"
+  (interactive)
+  (fei-sedentary-reminder--answer 'obeyed))
+
+(defun fei-sedentary-reminder-fail ()
+  "回答：这次还没站起来（未遵守）。"
+  (interactive)
+  (fei-sedentary-reminder--answer 'failed))
+
+(defun fei-sedentary-reminder--on-timeout ()
+  "超时未回答 → 记为「未遵守」。"
+  (setq fei-sedentary-reminder--pending-timer nil)
+  (when fei-sedentary-reminder--showing
+    (setq fei-sedentary-reminder--showing nil)
+    (fei-sedentary-reminder--record 'failed)
+    (fei-sedentary-reminder--hide)
+    (fei-sedentary-reminder--restart-timer)))
+
+(defun fei-sedentary-reminder-show ()
+  "显示久坐提醒。GUI 下会先把 Emacs 带到最前面。"
+  (interactive)
+  (setq fei-sedentary-reminder--showing t)
+  (when (timerp fei-sedentary-reminder--pending-timer)
+    (cancel-timer fei-sedentary-reminder--pending-timer))
+  (setq fei-sedentary-reminder--pending-timer
+        (run-with-timer fei-sedentary-reminder-timeout nil
+                        #'fei-sedentary-reminder--on-timeout))
+  (when (display-graphic-p)
+    (fei-sedentary-reminder--bring-emacs-to-front))
+  (if (and (display-graphic-p) (require 'posframe nil t))
+      (fei-sedentary-reminder--show-posframe)
+    (fei-sedentary-reminder--show-tui)))
+
+;;;;;;;;;;;;;;;; 久坐提醒：定时器 ;;;;;;;;;;;;;;;;
+
+(defvar fei-sedentary-reminder--timer nil
+  "久坐提醒定时器。")
+
+(defun fei-sedentary-reminder--restart-timer ()
+  "从当前时刻起重新计时 `fei-sedentary-reminder-interval`。"
+  (when (timerp fei-sedentary-reminder--timer)
+    (cancel-timer fei-sedentary-reminder--timer))
+  (setq fei-sedentary-reminder--timer
+        (run-with-timer fei-sedentary-reminder-interval
+                        fei-sedentary-reminder-interval
+                        #'fei-sedentary-reminder-show)))
+
+(defun fei-sedentary-reminder-start ()
+  "启动久坐提醒定时器。"
+  (interactive)
+  (fei-sedentary-reminder--restart-timer))
+
+(defun fei-sedentary-reminder-stop ()
+  "停止久坐提醒定时器。"
+  (interactive)
+  (when (timerp fei-sedentary-reminder--timer)
+    (cancel-timer fei-sedentary-reminder--timer)
+    (setq fei-sedentary-reminder--timer nil)))
+
+;;;;;;;;;;;;;;;; 久坐提醒：查看记录 ;;;;;;;;;;;;;;;;
+
+(defun fei-sedentary-reminder-report ()
+  "显示久坐提醒的记录（时间 + 遵守/未遵守）。"
+  (interactive)
+  (let ((buf (get-buffer-create "*Fei Sedentary Reminder*")))
+    (with-current-buffer buf
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert (format "久坐提醒记录 —— %s\n\n" (fei-sedentary-reminder--counts-text)))
+        (dolist (rec fei-sedentary-reminder--records)
+          (insert (format "%s  %s\n" (car rec)
+                          (if (eq (cdr rec) 'obeyed) "遵守" "未遵守")))))
+      (special-mode))
+    (display-buffer buf)))
+
+;;; 加载即启动
+(fei-sedentary-reminder--load)
+(fei-sedentary-reminder-start)
 
 (provide 'fei-sleep-reminder)
 ;;; fei-sleep-reminder.el ends here

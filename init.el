@@ -261,7 +261,24 @@
     (interactive)
     (delete-horizontal-space t)
     (insert "<br/>"))
-  )
+
+  (defun fei/markdown-insert-mark ()
+    "在选区周围插入 <mark> 标签，或在光标处插入并将光标置于中间。"
+    (interactive)
+    (if (use-region-p)
+	(let ((beg (region-beginning))
+              (end (region-end)))
+          (save-excursion
+            (goto-char end)
+            (insert "</mark>")
+            (goto-char beg)
+            (insert "<mark>")))
+      (insert "<mark></mark>")
+      (backward-char 7)))
+
+  ;; 在 markdown-mode 中绑定快捷键为 C-c C-s m
+  (define-key markdown-mode-map (kbd "C-c C-s m") #'fei/markdown-insert-mark)
+  )					;use-package end
 
 
 ;;;;;;;;;;;;;;;; Buffer Window 相关操作 ;;;;;;;;;;;;;;;;
@@ -649,6 +666,6 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
 (setq fei-sleep-reminder-check-interval 60) ; 每 5 分钟检查一次
 (setq fei-sleep-reminder-repeat-interval 120) ; 两次弹窗之间至少隔 10 分钟
 
-(load (expand-file-name "extensions/fei-sleep-reminder.el" user-emacs-directory))
+(load (expand-file-name "extensions/fei-reminder.el" user-emacs-directory))
 
 (load (expand-file-name "extensions/emacs-usage-status.el" user-emacs-directory))

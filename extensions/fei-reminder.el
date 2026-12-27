@@ -1,6 +1,15 @@
-;;; fei-sleep-reminder.el --- 深夜睡觉提醒弹窗 -*- lexical-binding: t; -*-
+;;; fei-reminder.el --- 定时提醒与计时器（睡觉 / 久坐 / 阶段计时） -*- lexical-binding: t; -*-
 
 ;;; Commentary:
+;;
+;; 本文件包含三大部分（按功能分块，便于日后拆成独立文件）：
+;;   一、睡觉提醒      fei-sleep-reminder-*
+;;   二、久坐提醒      fei-sedentary-reminder-*
+;;   三、mode-line 阶段计时器  fei-timer-*
+;;
+;; ---------------------------------------------------------------------
+;; 第一部分：睡觉提醒（fei-sleep-reminder）
+;; ---------------------------------------------------------------------
 ;;
 ;; 到了设定的「该睡觉时间」后，弹一个醒目的大字提醒：
 ;;
@@ -28,18 +37,23 @@
 ;;
 ;; ── 久坐提醒（fei-sedentary-reminder）────────────────────────────────
 ;;
-;; 每 `fei-sedentary-reminder-interval'（默认 25 分钟）弹一次「站起来活动」提醒：
-;;   - GUI：弹之前先把 Emacs 带到最前面（后台也能被唤醒），然后 posframe 弹窗
-;;   - TUI：全屏 buffer 弹窗
+;; 「站起来活动」弹窗（GUI posframe / TUI 全屏 buffer）：
 ;;   - 回答：`y'/SPC/RET = 遵守（站起来了）、`n' = 未遵守；鼠标点击对应按钮也可。
 ;;     超时未回答 → 记为未遵守。
 ;;   - 记录：每次回答记一条 (时间 . 遵守/未遵守) 到
 ;;     `fei-sedentary-reminder-record-file'，弹窗里显示累计次数。
 ;;   - 手动触发：`M-x fei-sedentary-reminder-show'
-;;   - 开关：`fei-sedentary-reminder-start' / `fei-sedentary-reminder-stop'
 ;;   - 查看记录：`M-x fei-sedentary-reminder-report'
+;;
+;; 注意：不再自动跑独立的 25 分钟定时器；这个弹窗现在由
+;; fei-timer 的阶段到点（:on-complete remind）来驱动
+;;（仍保留 `fei-sedentary-reminder-start'/`-stop' 手动开关）。
 
 ;;; Code:
+
+;;; ════════════════════════════════════════════════════════════════
+;;; 第一部分：睡觉提醒（fei-sleep-reminder）
+;;; ════════════════════════════════════════════════════════════════
 
 (defgroup fei-sleep-reminder nil
   "深夜睡觉提醒。"
@@ -404,7 +418,9 @@
 (fei-sleep-reminder-start)
 
 
-;;;;;;;;;;;;;;;; 久坐提醒 ;;;;;;;;;;;;;;;;
+;;; ════════════════════════════════════════════════════════════════
+;;; 第二部分：久坐提醒（fei-sedentary-reminder）
+;;; ════════════════════════════════════════════════════════════════
 
 (defgroup fei-sedentary-reminder nil
   "久坐提醒（该站起来活动了）。"
@@ -531,14 +547,22 @@
     map)
   "「还没」按钮的 keymap。")
 
+(defvar fei-sedentary-reminder--obey-label "站起来了"
+  "弹窗「遵守」按钮的文字（可 let-bound 覆盖）。")
+
+(defvar fei-sedentary-reminder--fail-label "还没"
+  "弹窗「未遵守」按钮的文字（可 let-bound 覆盖）。")
+
 (defun fei-sedentary-reminder--buttons-string ()
   "返回带鼠标 keymap 的按钮行。"
   (concat
-   (propertize " [ 站起来了 ] " 'face 'fei-sedentary-reminder-button-face
+   (propertize (format " [ %s ] " fei-sedentary-reminder--obey-label)
+               'face 'fei-sedentary-reminder-button-face
                'keymap fei-sedentary-reminder--obey-map
                'mouse-face 'highlight)
    "   "
-   (propertize " [ 还没 ] " 'face 'fei-sedentary-reminder-button-face
+   (propertize (format " [ %s ] " fei-sedentary-reminder--fail-label)
+               'face 'fei-sedentary-reminder-button-face
                'keymap fei-sedentary-reminder--fail-map
                'mouse-face 'highlight)))
 
@@ -644,7 +668,9 @@
                                                 'fei-sedentary-reminder-message-face width))
       (insert "\n")
       (insert (fei-sedentary-reminder--tui-line
-               "[y] 站起来了    [n] 还没"
+               (format "[y] %s    [n] %s"
+                       fei-sedentary-reminder--obey-label
+                       fei-sedentary-reminder--fail-label)
                'fei-sedentary-reminder-button-face width))
       (insert (fei-sedentary-reminder--tui-line (fei-sedentary-reminder--counts-text)
                                                 'fei-sedentary-reminder-counts-face width))
@@ -688,20 +714,21 @@
         (set-window-configuration config)))))
 
 (defun fei-sedentary-reminder--answer (result)
-  "回答久坐提醒：RESULT 为 obeyed / failed，记录后关闭并重新计时。"
+  "回答久坐提醒：RESULT 为 obeyed / failed，记录后关闭弹窗。"
   (when fei-sedentary-reminder--showing
     (setq fei-sedentary-reminder--showing nil)
     (when (timerp fei-sedentary-reminder--pending-timer)
       (cancel-timer fei-sedentary-reminder--pending-timer)
       (setq fei-sedentary-reminder--pending-timer nil))
     (fei-sedentary-reminder--record result)
-    (fei-sedentary-reminder--hide)
-    (fei-sedentary-reminder--restart-timer)))
+    (fei-sedentary-reminder--hide)))
 
 (defun fei-sedentary-reminder-obey ()
-  "回答：站起来了（遵守）。"
+  "回答：站起来了（遵守）。若 fei-timer 正在运行，同时切到下一阶段。"
   (interactive)
-  (fei-sedentary-reminder--answer 'obeyed))
+  (fei-sedentary-reminder--answer 'obeyed)
+  (when (and (boundp 'fei-timer--state) fei-timer--state)
+    (fei-timer-next)))
 
 (defun fei-sedentary-reminder-fail ()
   "回答：这次还没站起来（未遵守）。"
@@ -714,8 +741,7 @@
   (when fei-sedentary-reminder--showing
     (setq fei-sedentary-reminder--showing nil)
     (fei-sedentary-reminder--record 'failed)
-    (fei-sedentary-reminder--hide)
-    (fei-sedentary-reminder--restart-timer)))
+    (fei-sedentary-reminder--hide)))
 
 (defun fei-sedentary-reminder-show ()
   "显示久坐提醒。GUI 下会先把 Emacs 带到最前面。"
@@ -774,9 +800,403 @@
       (special-mode))
     (display-buffer buf)))
 
-;;; 加载即启动
+;;; 加载即读取记录（不再自动启动独立定时器，改由 fei-timer 的到点驱动弹窗）
 (fei-sedentary-reminder--load)
-(fei-sedentary-reminder-start)
 
-(provide 'fei-sleep-reminder)
-;;; fei-sleep-reminder.el ends here
+
+;;; ════════════════════════════════════════════════════════════════
+;;; 第三部分：mode-line 阶段计时器（fei-timer）
+;;; ════════════════════════════════════════════════════════════════
+;;
+;; 通用的「阶段计时器」：一个 profile 由若干阶段串成，mode-line 上显示
+;; 「当前阶段 + 时间」；可点击按钮或命令切到下一阶段。
+;;
+;; 内置 profile：
+;;   stand-sit  坐下（30 分钟，到点提醒该站起来） → 站起（正计时） → 循环
+;;   pomodoro   专注 25 分钟 → 休息 5 分钟 → 循环（到点自动切换）
+;;
+;; 命令：
+;;   M-x fei-timer-start    启动（选 profile / 起始阶段）
+;;   M-x fei-timer-next     切到下一阶段（记录当前阶段时长）
+;;   M-x fei-timer-switch   切到指定名字的阶段
+;;   M-x fei-timer-stop     停止（记录当前阶段时长）
+;;   M-x fei-timer-report   查看每天各阶段的累计时长
+;;   M-x fei-timer-toggle   启动 / 停止（mode-line 上的 [开始计时]/[停止] 按钮）
+;;
+;; 到点提醒：message（`fei-timer-remind-message'，轻量）和弹窗
+;;（`fei-timer-remind-popup'，加强版，复用久坐提醒那套弹窗）不互斥，可分别开关；
+;; stage 里也可用 `:popup nil' 单独关闭该阶段弹窗。
+
+(defgroup fei-timer nil
+  "mode-line 阶段计时器（番茄钟 / 站坐计时等）。"
+  :group 'convenience)
+
+(defcustom fei-timer-profiles
+  '(("stand-sit"
+     (:name "坐下" :duration 1800 :on-complete remind)
+     (:name "站起" :duration nil))
+    ("pomodoro"
+     (:name "专注" :duration 1500 :on-complete switch)
+     (:name "休息" :duration 300 :on-complete switch)))
+  "阶段计时器的 profile 列表。
+每个 profile 是 (NAME STAGE...)，每个 STAGE 是 plist：
+  :name        阶段名（唯一）
+  :duration    目标时长（秒）；nil 表示不限时，只正计时
+  :on-complete 到点行为：`switch' 自动切下一阶段，`remind' 只提醒
+  :next        下一阶段名；省略则按列表顺序循环
+  :next-label  弹窗「遵守」按钮的文字（省略则用下一阶段的名字）
+  :popup       可选，nil 则本阶段到点只发 message、不弹窗
+  :remind-title / :remind-message  可选，到点弹窗的标题/正文"
+  :type '(repeat sexp)
+  :group 'fei-timer)
+
+(defcustom fei-timer-record-file
+  (expand-file-name "fei-timer-record.eld" user-emacs-directory)
+  "阶段计时器记录的存储文件。"
+  :type 'file
+  :group 'fei-timer)
+
+(defcustom fei-timer-default-profile "stand-sit"
+  "点击 mode-line 上的 [开始计时] 时默认启动的 profile。"
+  :type 'string
+  :group 'fei-timer)
+
+(defcustom fei-timer-remind-message t
+  "阶段到点（:on-complete 为 remind）时是否发一条 message（轻量提醒）。
+与 `fei-timer-remind-popup' 不互斥，可以同时开或只开其中一个。"
+  :type 'boolean
+  :group 'fei-timer)
+
+(defcustom fei-timer-remind-popup t
+  "阶段到点（:on-complete 为 remind）时是否额外弹窗提醒。
+弹窗是 message 之外的「加强版」提醒，二者不互斥。
+也可在 stage 的 plist 里用 `:popup nil' 单独关掉该阶段的弹窗。"
+  :type 'boolean
+  :group 'fei-timer)
+
+(defvar fei-timer--state nil
+  "当前状态 plist：(:profile NAME :stage INDEX :start FLOAT :completed BOOL)。")
+
+(defvar fei-timer--last-profile nil
+  "上一次启动的 profile 名（`fei-timer-toggle' 复用它直接启动）。")
+
+(defvar fei-timer--records nil
+  "按天累计时长：((DATE (STAGE-NAME . SECONDS) ...) ...)。")
+
+(defvar fei-timer--tick-timer nil
+  "每秒刷新 mode-line / 检查到点的定时器。")
+
+(defvar fei-timer-mode-line-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map [mode-line mouse-1] #'fei-timer-next)
+    (define-key map [mode-line down-mouse-1] #'ignore)
+    map)
+  "mode-line 上「切换到下一阶段」按钮的 keymap。")
+
+(defvar fei-timer-mode-line-toggle-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map [mode-line mouse-1] #'fei-timer-toggle)
+    (define-key map [mode-line down-mouse-1] #'ignore)
+    map)
+  "mode-line 上「开始 / 停止计时」按钮的 keymap。")
+
+;;;;;;;;;;;;;;;; fei-timer：内部工具 ;;;;;;;;;;;;;;;;
+
+(defun fei-timer--profile (name)
+  "按名字取 profile。"
+  (cdr (assoc name fei-timer-profiles)))
+
+(defun fei-timer--stage-index (profile stage-name)
+  "STAGE-NAME 在 PROFILE 中的下标，没有则 nil。"
+  (let ((i 0) found)
+    (while (and profile (not found))
+      (when (equal (plist-get (car profile) :name) stage-name)
+        (setq found i))
+      (setq profile (cdr profile) i (1+ i)))
+    found))
+
+(defun fei-timer--current-stage ()
+  "当前阶段 plist。"
+  (when fei-timer--state
+    (nth (plist-get fei-timer--state :stage)
+         (fei-timer--profile (plist-get fei-timer--state :profile)))))
+
+(defun fei-timer--next-index (profile idx)
+  "PROFILE 中 IDX 的下一阶段下标（按 :next 或顺序循环）。"
+  (let* ((stage (nth idx profile))
+         (next-name (plist-get stage :next)))
+    (if next-name
+        (or (fei-timer--stage-index profile next-name) 0)
+      (% (1+ idx) (length profile)))))
+
+(defun fei-timer--format-seconds (secs)
+  "把秒数格式化成 MM:SS / H:MM:SS。"
+  (let* ((s (max 0 (round secs)))
+         (h (/ s 3600))
+         (m (/ (% s 3600) 60))
+         (ss (% s 60)))
+    (if (> h 0)
+        (format "%d:%02d:%02d" h m ss)
+      (format "%02d:%02d" m ss))))
+
+;;;;;;;;;;;;;;;; fei-timer：记录 ;;;;;;;;;;;;;;;;
+
+(defun fei-timer--load ()
+  "读取 `fei-timer-record-file'。"
+  (when (file-readable-p fei-timer-record-file)
+    (condition-case nil
+        (with-temp-buffer
+          (insert-file-contents fei-timer-record-file)
+          (let ((data (read (current-buffer))))
+            (when (listp data)
+              (setq fei-timer--records data))))
+      (error nil))))
+
+(defun fei-timer--save ()
+  "保存阶段计时器记录。"
+  (let ((dir (file-name-directory fei-timer-record-file)))
+    (when (and dir (not (file-directory-p dir)))
+      (make-directory dir t)))
+  (with-temp-file fei-timer-record-file
+    (prin1 fei-timer--records (current-buffer))))
+
+(defun fei-timer--record (stage-name seconds)
+  "把 STAGE-NAME 的 SECONDS 记到今天。"
+  (when (and stage-name (> seconds 0))
+    (let* ((date (format-time-string "%F"))
+           (day (assoc date fei-timer--records))
+           (cell (and day (assoc stage-name (cdr day))))
+           (secs (round seconds)))
+      (cond
+       (cell (setcdr cell (+ (cdr cell) secs)))
+       (day  (setcdr day (cons (cons stage-name secs) (cdr day))))
+       (t    (push (cons date (list (cons stage-name secs))) fei-timer--records)))
+      (fei-timer--save))))
+
+;;;;;;;;;;;;;;;; fei-timer：状态流转 ;;;;;;;;;;;;;;;;
+
+(defun fei-timer--goto (idx)
+  "切到当前 profile 的第 IDX 个阶段，并记录当前阶段已过时间。"
+  (when fei-timer--state
+    (let* ((name (plist-get fei-timer--state :profile))
+           (profile (fei-timer--profile name))
+           (cur-idx (plist-get fei-timer--state :stage))
+           (stage (nth cur-idx profile))
+           (elapsed (- (float-time) (plist-get fei-timer--state :start))))
+      (when (and stage (> elapsed 0))
+        (fei-timer--record (plist-get stage :name) elapsed))
+      (setq fei-timer--state
+            (list :profile name :stage idx :start (float-time) :completed nil))
+      (fei-timer--ensure-tick)
+      (force-mode-line-update)
+      (message "阶段计时器 → %s" (plist-get (nth idx profile) :name)))))
+
+(defun fei-timer-start (profile-name &optional stage-name)
+  "启动阶段计时器。PROFILE-NAME 为 `fei-timer-profiles' 中的名字。"
+  (interactive
+   (let* ((name (completing-read "计时器 profile: "
+                                 (mapcar #'car fei-timer-profiles)))
+          (profile (fei-timer--profile name))
+          (stage (completing-read "起始阶段: "
+                                  (mapcar (lambda (st) (plist-get st :name))
+                                          profile))))
+     (list name stage)))
+  (let ((profile (fei-timer--profile profile-name)))
+    (unless profile
+      (user-error "没有这个 profile: %s" profile-name))
+    (let ((idx (if stage-name (fei-timer--stage-index profile stage-name) 0)))
+      (unless idx (user-error "profile 里没有阶段: %s" stage-name))
+      (setq fei-timer--last-profile profile-name)
+      (setq fei-timer--state
+            (list :profile profile-name :stage idx
+                  :start (float-time) :completed nil))
+      (fei-timer--ensure-tick)
+      (force-mode-line-update)
+      (message "阶段计时器开始：%s / %s" profile-name
+               (plist-get (nth idx profile) :name)))))
+
+(defun fei-timer-next ()
+  "切到下一阶段（记录当前阶段已过时间）。"
+  (interactive)
+  (when fei-timer--state
+    (let* ((profile (fei-timer--profile (plist-get fei-timer--state :profile)))
+           (idx (plist-get fei-timer--state :stage)))
+      (fei-timer--goto (fei-timer--next-index profile idx)))))
+
+(defun fei-timer-switch (stage-name)
+  "切到指定名字的阶段。"
+  (interactive
+   (list (completing-read
+          "阶段: "
+          (and fei-timer--state
+               (mapcar (lambda (st) (plist-get st :name))
+                       (fei-timer--profile (plist-get fei-timer--state :profile)))))))
+  (when fei-timer--state
+    (let* ((profile (fei-timer--profile (plist-get fei-timer--state :profile)))
+           (idx (fei-timer--stage-index profile stage-name)))
+      (if idx
+          (fei-timer--goto idx)
+        (user-error "没有阶段: %s" stage-name)))))
+
+(defun fei-timer-stop ()
+  "停止阶段计时器（记录当前阶段已过时间）。"
+  (interactive)
+  (when fei-timer--state
+    (let* ((profile (fei-timer--profile (plist-get fei-timer--state :profile)))
+           (stage (nth (plist-get fei-timer--state :stage) profile))
+           (elapsed (- (float-time) (plist-get fei-timer--state :start))))
+      (when (and stage (> elapsed 0))
+        (fei-timer--record (plist-get stage :name) elapsed)))
+    (setq fei-timer--state nil)
+    (fei-timer--stop-tick)
+    (force-mode-line-update)
+    (message "阶段计时器已停止")))
+
+(defun fei-timer-toggle ()
+  "启动 / 停止阶段计时器。
+未启动时用上次用过的 profile（没有则 `fei-timer-default-profile'）从头启动。"
+  (interactive)
+  (if fei-timer--state
+      (fei-timer-stop)
+    (fei-timer-start (or fei-timer--last-profile fei-timer-default-profile))))
+
+;;;;;;;;;;;;;;;; fei-timer：每秒 tick 与到点 ;;;;;;;;;;;;;;;;
+
+(defun fei-timer--ensure-tick ()
+  "确保每秒 tick 定时器在跑。"
+  (unless (timerp fei-timer--tick-timer)
+    (setq fei-timer--tick-timer
+          (run-with-timer 1 1 #'fei-timer--tick))))
+
+(defun fei-timer--stop-tick ()
+  "停掉每秒 tick 定时器。"
+  (when (timerp fei-timer--tick-timer)
+    (cancel-timer fei-timer--tick-timer)
+    (setq fei-timer--tick-timer nil)))
+
+(defun fei-timer--tick ()
+  "每秒执行：检查到点 + 刷新 mode-line。"
+  (when fei-timer--state
+    (fei-timer--check-complete)
+    (force-mode-line-update)))
+
+(defun fei-timer--check-complete ()
+  "检查当前阶段是否到目标时长，到了就执行 :on-complete。"
+  (when (and fei-timer--state (not (plist-get fei-timer--state :completed)))
+    (let* ((stage (fei-timer--current-stage))
+           (dur (and stage (plist-get stage :duration))))
+      (when (and dur (>= (- (float-time) (plist-get fei-timer--state :start)) dur))
+        (setq fei-timer--state (plist-put fei-timer--state :completed t))
+        (pcase (plist-get stage :on-complete)
+          ('switch (fei-timer-next))
+          ('remind (fei-timer--remind stage))
+          (_ nil))))))
+
+(defun fei-timer--remind (stage)
+  "阶段 STAGE 到点的提醒：message（轻量）和可选弹窗，二者不互斥。"
+  (when fei-timer-remind-message
+    (message "⏰ %s 到时间了%s"
+             (plist-get stage :name)
+             (let ((nl (plist-get stage :next-label)))
+               (if nl (format "（%s）" nl) "")))
+    (ding))
+  (when (if (plist-member stage :popup)
+            (plist-get stage :popup)
+          fei-timer-remind-popup)
+    (fei-timer--show-reminder-popup)))
+
+(defun fei-timer--show-reminder-popup ()
+  "用久坐提醒那套弹窗（posframe / TUI）来显示阶段到点提醒。"
+  (when fei-timer--state
+    (let* ((stage (fei-timer--current-stage))
+           (profile (fei-timer--profile (plist-get fei-timer--state :profile)))
+           (idx (plist-get fei-timer--state :stage))
+           (next (nth (fei-timer--next-index profile idx) profile)))
+      (let ((fei-sedentary-reminder-title
+             (or (plist-get stage :remind-title)
+                 (format "%s 到时间了" (plist-get stage :name))))
+            (fei-sedentary-reminder-message
+             (or (plist-get stage :remind-message)
+                 (and next (format "该切换到「%s」了" (plist-get next :name)))
+                 "到时间了"))
+            (fei-sedentary-reminder--obey-label
+             (or (plist-get stage :next-label)
+                 (and next (plist-get next :name))
+                 "好的"))
+            (fei-sedentary-reminder--fail-label "稍后"))
+        (fei-sedentary-reminder-show)))))
+
+;;;;;;;;;;;;;;;; fei-timer：mode-line 显示 ;;;;;;;;;;;;;;;;
+
+(defun fei-timer--toggle-button ()
+  "mode-line 上的「开始 / 停止」按钮。"
+  (if fei-timer--state
+      (propertize "[停止]"
+                  'keymap fei-timer-mode-line-toggle-map
+                  'mouse-face 'mode-line-highlight
+                  'help-echo "mouse-1: 停止阶段计时器")
+    (propertize "[开始计时]"
+                'keymap fei-timer-mode-line-toggle-map
+                'mouse-face 'mode-line-highlight
+                'help-echo "mouse-1: 启动阶段计时器")))
+
+(defun fei-timer-mode-line-string ()
+  "mode-line 显示字符串。
+计时器没启动时只显示一个 [开始计时] 按钮。"
+  (if (and fei-timer--state (fei-timer--current-stage))
+      (let* ((stage (fei-timer--current-stage))
+             (profile (fei-timer--profile (plist-get fei-timer--state :profile)))
+             (idx (plist-get fei-timer--state :stage))
+             (dur (plist-get stage :duration))
+             (elapsed (max 0 (- (float-time) (plist-get fei-timer--state :start))))
+             (time-str
+              (if dur
+                  (let ((remain (- dur elapsed)))
+                    (if (>= remain 0)
+                        (fei-timer--format-seconds remain)
+                      (concat "+" (fei-timer--format-seconds (- remain)))))
+                (fei-timer--format-seconds elapsed)))
+             (next-stage (nth (fei-timer--next-index profile idx) profile)))
+        (concat
+         (propertize (format "[%s]" (plist-get stage :name))
+                     'keymap fei-timer-mode-line-map
+                     'mouse-face 'mode-line-highlight
+                     'help-echo (format "mouse-1: 切换到「%s」"
+                                        (and next-stage (plist-get next-stage :name))))
+         " "
+         (propertize time-str 'face 'mode-line-emphasis)
+         " "
+         (fei-timer--toggle-button)))
+    (concat " " (fei-timer--toggle-button))))
+
+(unless (member '(:eval (fei-timer-mode-line-string)) global-mode-string)
+  (setq global-mode-string
+        (append global-mode-string '((:eval (fei-timer-mode-line-string))))))
+
+;;;;;;;;;;;;;;;; fei-timer：查看记录 ;;;;;;;;;;;;;;;;
+
+(defun fei-timer-report ()
+  "显示每天各阶段的累计时长。"
+  (interactive)
+  (let ((buf (get-buffer-create "*Fei Timer*")))
+    (with-current-buffer buf
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert "阶段计时器记录\n\n")
+        (if (null fei-timer--records)
+            (insert "（暂无记录）\n")
+          (dolist (day (sort (copy-sequence fei-timer--records)
+                             (lambda (a b) (string> (car a) (car b)))))
+            (insert (format "%s\n" (car day)))
+            (dolist (cell (cdr day))
+              (insert (format "  %-10s %s\n" (car cell)
+                              (fei-timer--format-seconds (cdr cell)))))))
+        (goto-char (point-min)))
+      (special-mode))
+    (display-buffer buf)))
+
+;;; 加载即读取记录
+(fei-timer--load)
+
+(provide 'fei-reminder)
+;;; fei-reminder.el ends here

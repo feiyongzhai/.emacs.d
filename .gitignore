@@ -51,3 +51,9 @@ fei-file-stats.eld
 .DS_Store
 /egaf-markdown/
 *.eld
+/egaf-market/
+/egaf-xyz/
+/etaf-bili/
+/etaf-translate-cache.sqlite
+/etaf-translate-cache.sqlite-shm
+/etaf-translate-cache.sqlite-wal

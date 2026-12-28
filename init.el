@@ -106,7 +106,7 @@
                   nil))
 
 (with-eval-after-load 'bookmark
-  (global-set-key (kbd "M-`") 'list-bookmarks)
+  (global-set-key (kbd "M-`") 'bookmark-jump)
   (define-key bookmark-bmenu-mode-map [mouse-2] 'fei/bookmark-bmenu-this-window))
 
 (defun fei/bookmark-bmenu-this-window (event)

@@ -43,6 +43,19 @@
  DOMException('NotAllowedError','NotAllowedError'));}},configurable:true,enumerable:true});}}catch(e){}})();"
    'document-start)
 
+  ;; 恢复 egfx-browser buffer 的 tab-line：上游 5bba9eb 起 egfx-browser-mode
+  ;; 会把 buffer-local `tab-line-format' 设为 nil（之后 after-change-major-mode-hook
+  ;; 上的 `egfx-browser--disable-modal'（depth 95，buffer-local）还会再设一次），
+  ;; 这里在同为 buffer-local 的 after-change-major-mode-hook 上以 depth 100 恢复。
+  (defun fei/egfx-browser-restore-tab-line ()
+    (when (derived-mode-p 'egfx-browser-mode)
+      (setq-local tab-line-format '(:eval (tab-line-format)))))
+
+  (defun fei/egfx-browser-setup-tab-line ()
+    (add-hook 'after-change-major-mode-hook
+              #'fei/egfx-browser-restore-tab-line 100 t))
+
+  (add-hook 'egfx-browser-mode-hook #'fei/egfx-browser-setup-tab-line)
 
   )
 

@@ -285,7 +285,49 @@
 (setq split-width-threshold nil)
 
 (setq tab-line-tabs-function 'tab-line-tabs-fixed-window-buffers)
-(global-tab-line-mode)
+;; (global-tab-line-mode)
+(use-package tab-line
+  :ensure nil
+  :hook (after-init . global-tab-line-mode)
+  :config
+  ;; 1. 定义按钮点击的 Keymap
+  (defvar my/tab-line-right-close-map nil)
+  (setq my/tab-line-right-close-map
+        (let ((map (make-sparse-keymap)))
+          ;; 鼠标左键：关闭当前 buffer
+          (define-key map [tab-line down-mouse-1] #'ignore)
+          (define-key map [tab-line mouse-1] #'kill-current-buffer)
+          ;; 鼠标右键：打开 recentf-open-files
+          (define-key map [tab-line down-mouse-3] #'recentf-open-files)
+          (define-key map [tab-line mouse-3] #'ignore)
+          map))
+
+  ;; 2. 生成右对齐的按钮（返回一个列表元素）
+  (defun my/tab-line-right-close-button ()
+    (let* ((btn-text " ✕ ")
+           (btn-width (string-width btn-text)))
+      (list
+       ;; 弹性空白，把按钮推到窗口最右边缘
+       (propertize " "
+                   'display `(space :align-to (- right ,btn-width))
+                   'face 'tab-line)
+       ;; 按钮本体
+       (propertize btn-text
+                   'face 'tab-line-tab-inactive
+                   'keymap my/tab-line-right-close-map
+                   'mouse-face 'tab-line-highlight
+                   'help-echo "左键: 关闭当前 Buffer | 右键: 打开最近文件 (recentf)"))))
+
+  ;; 3. 拦截 tab-line-format，将按钮列表追加到原列表末尾
+  (defun my/tab-line-add-right-button (orig-fun &rest args)
+    (let ((res (apply orig-fun args)))
+      (if (listp res)
+          (append res (my/tab-line-right-close-button))
+        res)))
+
+  (advice-add 'tab-line-format :around #'my/tab-line-add-right-button))
+
+
 ;; (tab-bar-mode)
 ;; (tab-bar-history-mode)
 

@@ -9,7 +9,7 @@
 	       "apps/egaf-markdown/lisp"
                "packages/egaf/"
                "apps/egaf-ncm/"
-	       "apps/egaf-xyz"
+	       "apps/egaf-podcast"
                "apps/egaf-monitor/"
                "packages/egfx-audio"
                "packages/egfx-wgpu"
@@ -24,7 +24,7 @@
 (autoload 'egfx-browser-open "egfx-browser" nil t)
 (autoload 'egfx-arcade "egfx-arcade" nil t)
 (autoload 'egaf-ncm "egaf-ncm" nil t)
-(autoload 'egaf-xyz "egaf-xyz" nil t)
+(autoload 'egaf-podcast "egaf-podcast" nil t)
 (autoload 'egaf-monitor "egaf-monitor" nil t)
 (autoload 'egaf-markdown-preview-toggle "egaf-markdown" nil t)
 
@@ -50,7 +50,7 @@
 (global-set-key (kbd "C-c o") 'egfx-browser-open)
 (global-set-key (kbd "M-s M-h") 'egfx-browser-open)
 (global-set-key (kbd "M-s m") 'egaf-ncm)
-(global-set-key (kbd "M-s x") 'egaf-xyz)
+(global-set-key (kbd "M-s x") 'egaf-podcast)
 
 ;; bs-show: 增加一个只列出 egfx-browser 相关 buffer 的 configuration，
 ;; 在 bs 选择菜单中按 w 切换。

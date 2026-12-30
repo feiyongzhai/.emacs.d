@@ -11,6 +11,7 @@
                "apps/egaf-ncm/"
 	       "apps/egaf-podcast"
                "apps/egaf-monitor/"
+	       "apps/egaf-telegram/"
                "packages/egfx-audio"
                "packages/egfx-wgpu"
                "games/egfx-game"
@@ -27,6 +28,7 @@
 (autoload 'egaf-podcast "egaf-podcast" nil t)
 (autoload 'egaf-monitor "egaf-monitor" nil t)
 (autoload 'egaf-markdown-preview-toggle "egaf-markdown" nil t)
+(autoload 'egaf-telegram "egaf-telegram" nil t)
 
 ;; 自己整的 egaf-markdown
 (global-set-key (kbd "M-s M") 'egaf-markdown-preview-toggle)

@@ -38,6 +38,8 @@
 ;; mode-line 上会显示 `[睡觉 00:30]'，右键（mouse-3）可设置几点开始提醒
 ;;（`fei-sleep-reminder-set-start'）。
 ;;
+;; 查看历史：`M-x fei-sleep-reminder-status'（按天显示每天失信次数）
+;;
 ;; ── 久坐提醒（fei-sedentary-reminder）────────────────────────────────
 ;;
 ;; 「站起来活动」弹窗（GUI posframe / TUI 全屏 buffer）：
@@ -135,7 +137,9 @@
 ;;;;;;;;;;;;;;;; 失信计数 ;;;;;;;;;;;;;;;;
 
 (defvar fei-sleep-reminder--counts nil
-  "已加载的失信计数 plist：(:active-break N :ignore-break M)。")
+  "已加载的失信计数 plist。
+格式：(:active-break N :ignore-break M :daily ALIST)。
+:daily 是按天记录：((\"2026-12-31\" (active . 1) (ignore . 0)) ...)。")
 
 (defun fei-sleep-reminder-counts ()
   "读取并返回失信计数 plist。"
@@ -165,14 +169,109 @@
             (plist-get c :ignore-break))))
 
 (defun fei-sleep-reminder--record (kind)
-  "记录一次失信事件。KIND 为符号 `active'（主动取消）或 `ignore'（忽略）。"
+  "记录一次失信事件。KIND 为符号 `active'（主动取消）或 `ignore'（忽略）。
+同时累计总数和当天的次数。"
   (let* ((counts (fei-sleep-reminder-counts))
          (key (if (eq kind 'active) :active-break :ignore-break))
-         (n (1+ (or (plist-get counts key) 0))))
+         (n (1+ (or (plist-get counts key) 0)))
+         (date (format-time-string "%F"))
+         (daily (copy-sequence (plist-get counts :daily)))
+         (day (assoc date daily))
+         (day-n 1))
     (setq fei-sleep-reminder--counts (plist-put counts key n))
+    (if day
+        (let ((cell (assoc kind (cdr day))))
+          (if cell
+              (progn (setq day-n (1+ (cdr cell)))
+                     (setcdr cell day-n))
+            (setcdr day (cons (cons kind 1) (cdr day)))))
+      (setq daily (cons (list date (cons kind 1)) daily)))
+    (setq fei-sleep-reminder--counts
+          (plist-put fei-sleep-reminder--counts :daily daily))
     (fei-sleep-reminder--save-counts)
-    (message "已记录一次「%s」（累计 %d 次）"
-             (if (eq kind 'active) "主动失信" "对自己失信") n)))
+    (message "已记录一次「%s」（今天 %d 次，累计 %d 次）"
+             (if (eq kind 'active) "主动失信" "对自己失信") day-n n)))
+
+(defun fei-sleep-reminder--daily ()
+  "按天的失信记录：((\"日期\" (active . N) (ignore . M)) ...)。"
+  (plist-get (fei-sleep-reminder-counts) :daily))
+
+;;;;;;;;;;;;;;;; 失信记录：按天查看（tabulated-list，风格同 emacs-usage-status） ;;;;;;;;;;;;;;;;
+
+(defvar fei-sleep-reminder-status-buffer-name "*Fei Sleep Reminder Status*"
+  "`fei-sleep-reminder-status' 的 buffer 名。")
+
+(defun fei-sleep-reminder--number-sorter (column)
+  "返回按第 COLUMN 列数值升序比较的函数。"
+  (lambda (a b)
+    (< (string-to-number (aref (cadr a) column))
+       (string-to-number (aref (cadr b) column)))))
+
+(defvar fei-sleep-reminder--status-format
+  (vector
+   (list "Date" 12 t)
+   (list "主动失信" 12 (fei-sleep-reminder--number-sorter 1) :right-align t)
+   (list "对自己失信" 12 (fei-sleep-reminder--number-sorter 2) :right-align t)
+   (list "合计" 8 (fei-sleep-reminder--number-sorter 3) :right-align t))
+  "`fei-sleep-reminder-status-mode' 的 `tabulated-list-format'。")
+
+(defun fei-sleep-reminder--status-entries ()
+  "按天失信记录的 `tabulated-list-entries'。"
+  (let (entries)
+    (dolist (day (fei-sleep-reminder--daily))
+      (let* ((date (car day))
+             (active (or (cdr (assoc 'active (cdr day))) 0))
+             (ignore (or (cdr (assoc 'ignore (cdr day))) 0)))
+        (push (list date
+                    (vector date
+                            (number-to-string active)
+                            (number-to-string ignore)
+                            (number-to-string (+ active ignore))))
+              entries)))
+    entries))
+
+(defun fei-sleep-reminder--status-summary-string ()
+  "status buffer 模式行上的摘要字符串。"
+  (let ((counts (fei-sleep-reminder-counts)))
+    (format " 主动失信 %d 次 | 对自己失信 %d 次 | %d 天"
+            (or (plist-get counts :active-break) 0)
+            (or (plist-get counts :ignore-break) 0)
+            (length (fei-sleep-reminder--daily)))))
+
+(defun fei-sleep-reminder--status-render ()
+  "刷新 `*Fei Sleep Reminder Status*'。"
+  (let ((inhibit-read-only t))
+    (setq tabulated-list-format fei-sleep-reminder--status-format)
+    (setq tabulated-list-sort-key '("Date" . t))
+    (setq tabulated-list-entries (fei-sleep-reminder--status-entries))
+    (tabulated-list-init-header)
+    (tabulated-list-print t)
+    (when (null tabulated-list-entries)
+      (goto-char (point-max))
+      (insert (propertize "暂无每日失信记录。\n" 'face 'shadow))))
+  (setq mode-line-process
+        (propertize (fei-sleep-reminder--status-summary-string)
+                    'face 'mode-line-emphasis))
+  nil)
+
+(defun fei-sleep-reminder--status-revert (&rest _)
+  "`tabulated-list-revert-hook' 的实现。"
+  (fei-sleep-reminder--status-render))
+
+(define-derived-mode fei-sleep-reminder-status-mode tabulated-list-mode "FeiSleep"
+  "查看睡觉提醒的每日失信记录。"
+  (setq tabulated-list-padding 2)
+  (add-hook 'tabulated-list-revert-hook #'fei-sleep-reminder--status-revert nil t))
+
+(defun fei-sleep-reminder-status ()
+  "查看睡觉提醒的历史失信记录（按天统计主动失信 / 对自己失信次数）。"
+  (interactive)
+  (let ((buffer (get-buffer-create fei-sleep-reminder-status-buffer-name)))
+    (with-current-buffer buffer
+      (unless (derived-mode-p 'fei-sleep-reminder-status-mode)
+        (fei-sleep-reminder-status-mode))
+      (fei-sleep-reminder--status-render))
+    (pop-to-buffer buffer)))
 
 ;;;;;;;;;;;;;;;; 时间窗口判断 ;;;;;;;;;;;;;;;;
 

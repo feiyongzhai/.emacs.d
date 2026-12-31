@@ -508,6 +508,8 @@
   :config
   (define-key ghostel-semi-char-mode-map (kbd "M-n") 'tab-line-switch-to-next-tab)
   (define-key ghostel-semi-char-mode-map (kbd "M-p") 'tab-line-switch-to-prev-tab)
+  (define-key ghostel-semi-char-mode-map (kbd "M-s") nil)
+  (define-key ghostel-semi-char-mode-map (kbd "M-`") nil)
   (global-set-key (kbd "M-s M-j") 'ghostel)
   (global-set-key (kbd "M-s j") 'ghostel)
   )
@@ -635,6 +637,7 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
 ;; 实验性质的快捷键
 (global-set-key (kbd "M-g b") 'bookmark-jump)
 (global-set-key (kbd "M-Q") 'auto-fill-mode)
+(global-set-key (kbd "M-s n") 'display-line-numbers-mode)
 
 (global-set-key (kbd "M-n") 'tab-line-switch-to-next-tab) ;实测用下来不好用，考虑修改成别的按键
 (global-set-key (kbd "M-p") 'tab-line-switch-to-prev-tab) ;实测用下来不好用，考虑修改成别的按键

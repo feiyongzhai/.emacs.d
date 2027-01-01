@@ -22,8 +22,11 @@
 ;; (set-frame-parameter nil 'alpha '(90 . 75))
 
 (select-frame-set-input-focus (selected-frame)) ;启动Emacs时，把Emacs的窗口置于最前面
-(setq display-time-format " %H:%M %Y-%m-%d")
-(setq display-time-default-load-average nil) ;不显示time后面的不明数字
+;; (setq display-time-format " %H:%M %Y-%m-%d")
+;; (setq display-time-default-load-average nil) ;不显示time后面的不明数字
+(global-set-key (kbd "M--") 'fei/echo-time)
+(global-set-key (kbd "M-s M--") 'fei/echo-date)
+
 (setq-default truncate-lines -1)
 
 ;; 在终端模式下清除默认背景色，透出 Ghostty 的透明背景
@@ -505,6 +508,14 @@
       (mode-line-other-buffer)
     (call-interactively 'other-window)))
 
+(defun fei/echo-time ()
+  (interactive)
+  (message (format-time-string "%H:%M")))
+
+(defun fei/echo-date ()
+  (interactive)
+  (message (format-time-string "%Y-%m-%d")))
+
 (defun insert-date ()
   (interactive)
   (insert (format-time-string "%Y-%m-%d")))
@@ -823,13 +834,13 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
  ;; Your init file should contain only one such instance.
  ;; If there is more than one, they won't work right.
  '(package-selected-packages
-   '(amx atom-one-dark-theme autumn-light-theme avy company counsel
-	 counsel-chrome-bm counsel-osx-app dirvish doom-modeline
-	 ef-themes ghostel goto-chg ibuffer-sidebar imenu-list
-	 iregister js2-mode kkp liberime lua-mode magit markdown-mode
-	 markdown-ts-appear nano-theme neotree posframe pyim
-	 pyim-basedict rimel sidebuf sis smex terminal-here websocket
-	 zenburn-theme)))
+   '(amx atom-one-dark-theme autumn-light-theme avy binclock company
+	 counsel counsel-chrome-bm counsel-osx-app dirvish
+	 doom-modeline ef-themes ghostel goto-chg ibuffer-sidebar
+	 imenu-list iregister js2-mode kkp liberime lua-mode magit
+	 markdown-mode markdown-ts-appear nano-theme neotree posframe
+	 pyim pyim-basedict rimel sidebuf sis smex terminal-here
+	 websocket zenburn-theme)))
 
 (put 'narrow-to-region 'disabled nil)
 (custom-set-faces

@@ -506,6 +506,10 @@
 
 (use-package ghostel
   :config
+  ;; ghostel 会把超出单元格尺寸的 fallback 字形（比如 CJK）按比例缩小到格子里
+  ;; （ghostel-glyph-scale-floor 默认 0.0），导致中文显示偏小；设成 1.0 不缩小，
+  ;; 中文按自然大小渲染（行高/格宽可能略增）。
+  (setq-default ghostel-glyph-scale-floor 1.0)
   (define-key ghostel-semi-char-mode-map (kbd "M-n") 'tab-line-switch-to-next-tab)
   (define-key ghostel-semi-char-mode-map (kbd "M-p") 'tab-line-switch-to-prev-tab)
   (define-key ghostel-semi-char-mode-map (kbd "M-s") nil)

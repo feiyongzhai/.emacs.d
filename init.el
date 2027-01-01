@@ -645,7 +645,8 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
 
 ;;;;;;;;;;;; 区分终端和图形界面的配置 ;;;;;;;;;;;;
 (if (display-graphic-p)
-    (global-set-key (kbd "C-c m") 'counsel-osx-app)
+    ;; (global-set-key (kbd "C-c m") 'counsel-osx-app)
+    (global-set-key (kbd "C-c m") 'counsel-wmctrl)
   ;; 终端环境生效的配置
   (menu-bar-mode -1)
   (global-set-key (kbd "C-c m") 'counsel-window-tool)

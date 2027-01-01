@@ -21,7 +21,7 @@
 ;; 激活时 90% 不透明，未激活时 75% 不透明
 ;; (set-frame-parameter nil 'alpha '(90 . 75))
 
-(select-frame-set-input-focus (selected-frame))
+(select-frame-set-input-focus (selected-frame)) ;启动Emacs时，把Emacs的窗口置于最前面
 (setq display-time-format " %H:%M %Y-%m-%d")
 (setq display-time-default-load-average nil) ;不显示time后面的不明数字
 (setq-default truncate-lines -1)
@@ -728,11 +728,11 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
  '(package-selected-packages
    '(amx atom-one-dark-theme autumn-light-theme avy company counsel
 	 counsel-chrome-bm counsel-osx-app dirvish doom-modeline
-	 ef-themes eglot-typescript-preset ghostel google-translate
-	 goto-chg ibuffer-sidebar imenu-list iregister js2-mode kkp
-	 liberime lua-mode magit markdown-mode markdown-ts-appear
-	 nano-theme neotree posframe pyim pyim-basedict rimel sidebuf
-	 sis smex terminal-here websocket zenburn-theme)))
+	 ef-themes ghostel goto-chg ibuffer-sidebar imenu-list
+	 iregister js2-mode kkp liberime lua-mode magit markdown-mode
+	 markdown-ts-appear nano-theme neotree posframe pyim
+	 pyim-basedict rimel sidebuf sis smex terminal-here websocket
+	 zenburn-theme)))
 
 (put 'narrow-to-region 'disabled nil)
 (custom-set-faces

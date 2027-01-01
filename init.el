@@ -604,7 +604,28 @@ In TUI Emacs, reuse a running GUI Emacs when possible."
   (xterm-mouse-mode)
   (use-package kkp
     :config
-    (global-kkp-mode)))
+    (global-kkp-mode)
+    ;; 终端启用 kitty keyboard protocol 后，按键是 kkp 用 input-decode-map 把
+    ;; 转义序列翻译成 Emacs 按键的；而 sis 的 prefix override
+    ;;（sis-prefix-override-keys，按 C-x 等前缀键时自动切英文输入法）同样挂在
+    ;; input-decode-map 上。Emacs 不会对 input-decode-map 翻译出来的事件再翻译
+    ;; 一次，于是终端下 sis 的前缀键切输入法失效。
+    ;; 这里在 kkp 翻译出按键后补一次 sis 的处理，效果与 sis 自己的一模一样：
+    ;; 保存当前输入源、锁定、切英文，并把 sis--prefix-handle-stage 标记成
+    ;; sequence，让 sis 的 post-command 逻辑照常负责之后恢复。
+    (defun fei/kkp-sis-prefix-override (keys)
+      "kkp 翻译出 KEYS 后，若命中 `sis-prefix-override-keys' 则切英文输入法。"
+      (when (and (bound-and-true-p sis-global-respect-mode)
+                 (bound-and-true-p sis--prefix-override-map-enable)
+                 (not (eq sis--prefix-handle-stage 'sequence))
+                 (member (key-description keys) sis-prefix-override-keys))
+        (sis--save-to-buffer)
+        (setq sis--for-buffer-locked t)
+        (sis--set-english)
+        (setq sis--prefix-handle-stage 'sequence))
+      keys)
+    (advice-add 'kkp--translate-terminal-input :filter-return
+                #'fei/kkp-sis-prefix-override)))
 
 
 ;;;;;;;;;;;; 博客相关配置 ;;;;;;;;;;;;

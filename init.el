@@ -191,7 +191,54 @@
    ;; "com.apple.inputmethod.SCIM.ITABC"
    )
 
+  ;; 支持多个中文输入源：sis 内部只认 `sis-other-source' 一个 id
+  ;;（`sis--normalize-to-lang' 只把 sis-other-source 当 other，其它 source
+  ;; 得到 nil → 按前缀键时 for-buffer 存不下、切不回原中文源，光标颜色 /
+  ;; respect 等也失效）。这里把多个中文源都伪装成 sis 的 other：
+  ;;   sis-do-get：真实 source 在列表里 → 返回 sis-other-source（让 sis 认成
+  ;;               other），并记下当前实际在用的是哪个（fei/sis-other-active）
+  ;;   sis-do-set：sis 要切 other（传 sis-other-source）→ 实际切到 active 那个
+  (defvar fei/sis-other-sources
+    (list sis-other-source
+          "com.tencent.inputmethod.wetype.pinyin")
+    "所有「其它语言」输入源 id 列表；`sis-other-source' 是其中第一个。")
+  (defvar fei/sis-other-active sis-other-source
+    "当前实际在用的「其它语言」输入源 id。")
+
+  ;; 先让 sis 初始化出自己的 sis-do-get / sis-do-set，再包一层
+  (when (fboundp 'sis--init-ism)
+    (sis--init-ism))
+  (let ((orig-get sis-do-get)
+        (orig-set sis-do-set))
+    (setq sis-do-get
+          (lambda ()
+            (let ((src (funcall orig-get)))
+              (if (member src fei/sis-other-sources)
+                  (progn (setq fei/sis-other-active src)
+                         sis-other-source)
+                src))))
+    (setq sis-do-set
+          (lambda (src)
+            (funcall orig-set
+                     (if (equal src sis-other-source)
+                         (if (member fei/sis-other-active fei/sis-other-sources)
+                             fei/sis-other-active
+                           sis-other-source)
+                       src)))))
+
   (setq sis-prefix-override-keys '("C-c" "C-x" "C-h" "C-r" "M-SPC" "M-o" "M-s"))
+
+  ;; ghostel 的 buffer 名是 "*ghostel*"（以 * 开头），会被 sis 的「特殊 buffer」
+  ;; predicate 判为特殊 buffer → `sis--prefix-override-map-enable` 被 buffer-local
+  ;; 设为 nil → 在 ghostel 里按 C-x 等前缀键不再自动切英文输入法。
+  ;; 把 predicates 最后那条（特殊 buffer 判断）包一层：ghostel-mode 的 buffer 放行。
+  (let ((special-buffer-pred (car (last sis-prefix-override-buffer-disable-predicates))))
+    (setq sis-prefix-override-buffer-disable-predicates
+          (append (butlast sis-prefix-override-buffer-disable-predicates)
+                  (list (lambda ()
+                          (and (not (derived-mode-p 'ghostel-mode))
+                               (funcall special-buffer-pred)))))))
+
   ;; 启用 /光标颜色/ 模式
   (sis-global-cursor-color-mode t)
   ;; 配置光标颜色

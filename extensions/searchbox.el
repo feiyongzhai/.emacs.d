@@ -108,7 +108,8 @@
   (interactive)
   (setq searchbox-string (read-string "搜索(谷歌)：" (and initial-input searchbox-string) 'searchbox-string-hist))
   (setq searchbox-string-hist-idx 0) ;重置 `searchbox-string-hist-idx'
-  (searchbox-search-google))
+  (searchbox-search-google)
+  (kill-new searchbox-string))
 
 (defun searchbox-research-from-hist ()
   "这个命令搜索的 item 不会记录到 `searchbox-string-hist' 中"

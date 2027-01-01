@@ -112,6 +112,51 @@
                           (handler . fei/bookmark-jump-browser))
                   nil))
 
+;; 3. 命令书签：把常跑的交互式命令存成 bookmark，选中即执行
+(defun fei/bookmark-jump-command (bookmark)
+  "Run the interactive command stored in BOOKMARK."
+  (let ((cmd (bookmark-prop-get bookmark 'command)))
+    (unless (commandp cmd)
+      (user-error "Bookmark has no runnable command: %S" cmd))
+    (call-interactively cmd)))
+
+;; 类型标签（书签列表里显示用）
+(put 'fei/bookmark-jump-command 'bookmark-handler-type "Command")
+
+(defun fei/bookmark-command-names ()
+  "Names of all command bookmarks."
+  (let (names)
+    (dolist (bmk bookmark-alist (nreverse names))
+      (when (eq (bookmark-prop-get bmk 'handler) #'fei/bookmark-jump-command)
+        (push (bookmark-name-from-full-record bmk) names)))))
+
+(defun fei/bookmark-set-command (command name)
+  "Set a bookmark NAME that runs the interactive COMMAND."
+  (interactive
+   ;; 注意：Emacs 31 的 `read-extended-command' 的 PROMPT 参数不能随便传
+   ;;（必须是 `extended-command-versions' 里的，否则 (funcall nil) 报错），
+   ;; 所以这里不传 prompt，用它默认的 "M-x "。
+   (let* ((cmd (intern (read-extended-command)))
+          (name (read-string (format "书签名（默认 %s）: " cmd)
+                             nil nil (symbol-name cmd))))
+     (list cmd name)))
+  (unless (commandp command)
+    (user-error "Not an executable command: %S" command))
+  (bookmark-store name `((handler . fei/bookmark-jump-command)
+                         (command . ,command))
+                  nil)
+  (bookmark-save)
+  (message "Bookmarked command %s as %S" command name))
+
+(defun fei/bookmark-run-command (name)
+  "Prompt for a command bookmark NAME and run it."
+  (interactive
+   (let ((names (fei/bookmark-command-names)))
+     (unless names
+       (user-error "No command bookmarks yet (M-x fei/bookmark-set-command)"))
+     (list (completing-read "Run command bookmark: " names nil t))))
+  (bookmark-jump name))
+
 (with-eval-after-load 'bookmark
   (global-set-key (kbd "M-`") 'bookmark-jump)
   (define-key bookmark-bmenu-mode-map [mouse-2] 'fei/bookmark-bmenu-this-window))

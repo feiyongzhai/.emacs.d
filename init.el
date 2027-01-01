@@ -7,7 +7,7 @@
 (add-to-list 'load-path (expand-file-name "extensions/eee.el/" user-emacs-directory))
 (add-to-list 'load-path (expand-file-name "extensions/rimel/" user-emacs-directory))
 
-(load "/Users/zhaiyongfei/Sandbox/repos/emacs-winmgr/winmgr.el")
+(load (expand-file-name "extensions/winmgr.el" user-emacs-directory))
 ;; (load (expand-file-name "extensions/fei-mdispatch.el" user-emacs-directory))
 
 
